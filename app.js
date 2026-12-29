@@ -103,7 +103,7 @@ function totals(k = today()) {
   for (const m of d.meals) { const x = mealTotals(m); for (const q in t) t[q] += x[q]; }
   const stepsK = (d.steps || 0) * .04 * (S.user.weight / 70), workK = d.workouts.reduce((a, w) => a + w.kcal, 0);
   t.burned = stepsK + workK; t.workMin = d.workouts.reduce((a, w) => a + w.min, 0);
-  t.goal = G().kcal + (S.settings.addBurn ? t.burned : 0);
+  t.goal = G().kcal + (!S.settings.addBurn ? 0 : S.settings.burnMode === 'all' ? t.burned : Math.max(0, t.burned - G().burn));   // smart: only what's above your usual day
   return t;
 }
 function dayScore(k = today()) {
@@ -192,9 +192,9 @@ function homeHTML() {
   const stars = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 23) % 30}%;animation-delay:${i * .3}s"></i>`).join('');
   return `<div class="hero"><div class="stars">${stars}</div><h1>${esc(S.pugName)}</h1><div class="hearts">${[0, 1, 2, 3].map((i) => IC.heart(i < hearts())).join('')}</div>
     <button class="gear" data-go="settings" aria-label="settings">${IC.gear}</button>
-    <div class="side"><button class="tile gift${g <= 0 ? ' ready' : ''}" data-act="gift"><div class="ic">🎁</div>${gl}</button><button class="tile freeze" data-act="freeze"><div class="ic">❄️</div>${S.freezes} / 9</button></div>
+    <div class="side"><button class="tile gift${g <= 0 ? ' ready' : ''}" data-act="gift"><div class="ic">🎁</div>${gl}</button><button class="tile freeze" data-act="puzzle"><div class="ic">${S.puzzle ? '🧩' : '❄️'}</div>${S.puzzle ? S.puzzle.days.length : 0} / 9</button></div>
     <div class="pugwrap" data-act="pug">${pugSVG(pugMood(), S.hat)}</div>
-    <div class="bar-row"><button class="chip-y" data-act="today">${IC.cal} Today</button><span class="flame">🔥 ${streak()}</span><button class="chip-y" data-act="shop" aria-label="dress up">👕</button></div></div>
+    <div class="bar-row"><button class="chip-y" data-act="today">${IC.cal} Today</button><button class="flame" data-act="streak">🔥 ${streak()}</button><button class="chip-y" data-act="shop" aria-label="dress up">👕</button></div></div>
     <div class="cards">${cardsFor(today())}<button class="btn-ghost" data-act="order">⇅ Change order</button></div>`;
 }
 function dayHTML() {
@@ -274,7 +274,8 @@ function planFor(k) {
 function dayStats(k) { const d = peekDay(k), t = totals(k); return { meals: d.meals.length, kcalPct: t.kcal / t.goal, good: d.meals.filter((m) => mealScore(m) >= 70).length, waterPct: d.water / G().water }; }
 function weekStats(ws) {
   const w = { waterDays: 0, weighIns: 0, fasts: 0, fiberDays: 0, workouts: 0, logDays: 0 }, we = addDays(ws, 7);
-  for (let i = 0; i < 7; i++) { const k = addDays(ws, i), d = peekDay(k); if (d.water >= G().water) w.waterDays++; if (totals(k).fib >= G().fiber) w.fiberDays++; w.workouts += d.workouts.length; if (d.meals.length) w.logDays++; }
+  for (let i = 0; i < 7; i++) { const k = addDays(ws, i), d = peekDay(k); if (d.water >= G().water) w.waterDays++; if (totals(k).fib >= G().fiber) w.fiberDays++; w.workouts += d.workouts.length; if (d.meals.length) w.logDays++; const tt = totals(k); if (d.meals.length && tt.kcal >= tt.goal * .9 && tt.kcal <= tt.goal * 1.1) w.calDays = (w.calDays || 0) + 1; }
+  w.calDays ||= 0;
   w.weighIns = S.weights.filter(([k]) => k >= ws && k < we).length;
   w.fasts = S.fast.done.filter((f) => dkey(f.end) >= ws && dkey(f.end) < we && (f.end - f.start) / 36e5 >= f.goal).length;
   return w;
@@ -316,16 +317,17 @@ function statsHTML() {
   return `<div class="top"><div><h2>Statistics</h2><div class="sub">${label}</div></div><div class="nav-arrows"><button data-act="sw-" aria-label="previous week">‹</button><button data-act="sw+" ${statWeek >= 0 ? 'disabled' : ''} aria-label="next week">›</button></div></div>
   <div class="cards">
     <div class="card"><div class="lbl">Nutrition score</div>${barChart(scores.map((s) => s || 0), 70, '#34C759')}<div class="kv"><div>average<b>${logged.length ? r0(scores.filter((s) => s != null).reduce((a, b) => a + b, 0) / Math.max(1, scores.filter((s) => s != null).length)) : '–'}</b></div><div>best day<b>${Math.max(0, ...scores.map((s) => s || 0)) || '–'}</b></div><div>days logged<b>${logged.length}/7</b></div></div></div>
-    <div class="card"><div class="lbl">Macro balance</div>
+    <div class="card"><div class="lbl">Calories</div>${barChart(T.map((t) => t.kcal), g.kcal, '#FFB020')}<div class="kv"><div>daily average<b>${num(avg((t) => t.kcal))}</b></div><div>goal<b>${num(g.kcal)}</b></div><div>burned<b>${num(T.reduce((a, t) => a + t.burned, 0))}</b></div></div></div>
+    <div class="card"><div class="lbl">Water</div>${barChart(ks.map((k) => peekDay(k).water), g.water, '#3B82F6')}</div>
+    ${!S.plus ? lockCard('Macro balance', 'See how your carbs, fat and protein compare to your goals.') + lockCard('Protein intake', 'Track your progress and see if you’re meeting your protein needs.') + lockCard('Fiber intake', 'Are you getting enough fiber for your gut and energy?') + lockCard('Food diversity', 'Be aware of your eating patterns with the top foods of the week.') + lockCard('Weight tracking', 'Watch your weight change over time.') : ''}
+    ${S.plus ? `    <div class="card"><div class="lbl">Proteins</div>${barChart(T.map((t) => r0(t.p)), g.protein, '#FF5A5F')}</div>
+<div class="card"><div class="lbl">Macro balance</div>
       ${[['Carbs', mc, DIETS[S.user.diet][1], '#FFB020'], ['Fats', mf, DIETS[S.user.diet][2], '#3B82F6'], ['Proteins', mp, DIETS[S.user.diet][3], '#FF5A5F']].map(([n, v, tg, col]) => `<div style="margin-top:12px"><div class="sec" style="color:var(--ink)"><b style="font-weight:600">${n}</b><span>${r0(v / mt * 100)}% · goal ${r0(tg * 100)}%</span></div><div class="track" style="height:10px;border-radius:5px;position:relative"><i style="width:${v / mt * 100}%;background:${col}"></i><b style="position:absolute;top:-2px;bottom:-2px;left:${tg * 100}%;width:2px;background:#1C1C1E"></b></div></div>`).join('')}
       <p style="color:var(--mute);font-size:12px;margin:10px 0 0">Average of the days you logged. The black mark is your goal.</p></div>
-    <div class="card"><div class="lbl">Calories</div>${barChart(T.map((t) => t.kcal), g.kcal, '#FFB020')}<div class="kv"><div>daily average<b>${num(avg((t) => t.kcal))}</b></div><div>goal<b>${num(g.kcal)}</b></div><div>burned<b>${num(T.reduce((a, t) => a + t.burned, 0))}</b></div></div></div>
-    <div class="card"><div class="lbl">Proteins</div>${barChart(T.map((t) => r0(t.p)), g.protein, '#FF5A5F')}</div>
-    <div class="card"><div class="lbl">Water</div>${barChart(ks.map((k) => peekDay(k).water), g.water, '#3B82F6')}</div>
     <div class="card"><div class="lbl">Fiber</div>${barChart(T.map((t) => r0(t.fib)), g.fiber, '#34C759')}</div>
     <div class="card"><div class="lbl">Food diversity</div><div class="big">${topFoods.length} <small>different foods</small></div><p style="color:var(--mute);margin:4px 0 8px">Aim for 30 a week. Different foods feed different good gut bacteria.</p>
       <div class="meal-list">${topFoods.slice(0, 5).map((f) => `<div class="mi"><div class="th">${esc(f.em || '🍽️')}</div><div><b>${esc(f.n)}</b><small>${f.c}× this week</small></div></div>`).join('') || '<p style="color:var(--mute)">Nothing logged this week yet.</p>'}</div></div>
-    <div class="card"><div class="lbl">Weight</div>${wChart()}</div>
+    <div class="card"><div class="lbl">Weight</div>${wChart()}</div>` : ''}
   </div>`;
 }
 
@@ -345,6 +347,7 @@ function settingsHTML() {
   ${sec('Eating preferences', `${row('🥗', 'Diet', DIETS[u.diet][0], 'u-diet')}`)}
   ${sec('Application', `${tog('🎵', 'Sound effects', S.settings.sound, 't-sound')}${row('🧩', 'Home layout', '', 'order')}${row('📐', 'Measurement system', imp() ? 'Imperial' : 'Metric', 'units')}${row('🐶', "Pug's name", S.pugName, 'pugname')}`)}
   <button class="redo" data-act="redo"><img src="img/pug-clipboard.webp" alt=""><div><b>Start over with ${esc(S.pugName)}</b><span>Answer the setup questions again and get a fresh plan. Your meals and coins stay.</span><span class="pill dark">Redo setup →</span></div></button>
+  ${sec('Plate Pug Plus', `${row('⭐', 'Plus', S.plus ? 'Active · free' : 'Start free', S.plus ? 'noop' : 'plus', S.plus ? 'nochev' : '')}`)}
   ${sec('Support', `${row('❤️', 'Feedback & Help', '', 'help')}${row('📖', 'How my plan is worked out', '', 'howplan')}`)}
   ${sec('Account', `${row('🧑', 'Your name', u.name || 'add', 'u-name')}${row('🎂', 'Age', u.age, 'u-age')}${row('⚧', 'Sex', u.sex === 'male' ? 'Male' : 'Female', 'u-sex')}${row('📏', 'Height', imp() ? `${Math.floor(u.height / 30.48)}'${r0(u.height % 30.48 / 2.54)}"` : `${u.height} cm`, 'u-height')}`)}
   ${sec('Other', `${row('🔒', 'Privacy Notice', '', 'privacy')}${row('ℹ️', 'Nutrition advice sources', '', 'sources')}${row('📤', 'Export my data', '', 'export')}${row('📥', 'Import data', '', 'import')}${row('📱', 'App version', '1.0.0', 'noop', 'nochev')}${row('🗑️', 'Delete my data', '', 'wipe', 'danger nochev')}`)}
@@ -364,7 +367,7 @@ function wire() {
   $$('[data-claim]').forEach((b) => b.onclick = () => { const c = +b.dataset.coins; (S.claimed[b.dataset.key] ||= []).push(b.dataset.claim); S.coins += c; sfx('coin'); confetti(); toast(`+${c} coins`); save(); render(); });
   const f = $('#importfile'); if (f) f.onchange = () => { const file = f.files[0]; if (!file) return; file.text().then((t) => { const d = JSON.parse(t); if (!d.days) throw 0; S = Object.assign(DEF(), d); save(); toast('Data imported'); go('home'); }).catch(() => toast('That file is not a Plate Pug export')); };
 }
-function waterCheer(k) { if (k === today() && day(k).water >= G().water && !day(k).waterCheered) { day(k).waterCheered = 1; confetti(); toast('Water goal reached! 💧'); } else if (k === today()) toast('More water? That’s the spirit!'); }
+function waterCheer(k) { if (k === today() && day(k).water >= G().water && !day(k).waterCheered) { day(k).waterCheered = 1; confetti(); toast('Water goal reached! 💧'); } else if (k === today()) toast(pugSays('water')); challengeToast(); }
 function act(a, el) {
   const k = el.closest('[data-k]')?.dataset.k || el.dataset.k || (page === 'day' ? viewDay : today()), g = G(), u = S.user;
   const setG = (key, label, unit) => askNumber(label, g[key], unit, (v) => { g[key] = r0(v); save(); render(); toast('Goal saved'); });
@@ -388,6 +391,9 @@ function act(a, el) {
     case 'fast': if (S.fast.start) { const el2 = (Date.now() - S.fast.start) / 36e5; S.fast.done.push({ start: S.fast.start, end: Date.now(), goal: S.fast.goal }); S.fast.start = null; if (el2 >= S.fast.goal) { confetti(); toast(`Fast complete: ${r1(el2)} h 🌙`); } else toast(`Fast ended at ${r1(el2)} h`); }
       else { S.fast.start = Date.now(); toast('Fast started. You got this!'); } sfx(); save(); render(); break;
     case 'gift': openGift(); break;
+    case 'puzzle': puzzleSheet(false); break;
+    case 'streak': streakPage(false); break;
+    case 'plus': openPaywall(); break;
     case 'freeze': sheet(`<h3>Streak freezes ❄️</h3><p>You have <b>${S.freezes}</b> of 9. If you miss a day, a freeze keeps your streak alive automatically.</p><p>Get more in the shop for 200 coins, or from gifts.</p><button class="btn" data-x>Open shop</button>`, (sh) => { $('[data-x]', sh).onclick = () => shopSheet(); }); break;
     case 'pug': { const p = $('.pugwrap .pug'); p.classList.remove('jump'); void p.getBoundingClientRect(); p.classList.add('jump'); sfx('tap');
       const t = totals(today()), lines = [`${S.pugName} wants a snack!`, `Streak: ${streak()} days 🔥`, t.kcal ? `${num(t.kcal)} kcal so far today` : 'Log a meal and I get happy!', 'Drink some water 💧', 'Woof! 🐾']; toast(lines[Math.random() * lines.length | 0]); break; }
@@ -496,7 +502,7 @@ function fiberSheet(k) {
 }
 function logWeight(kg) {
   kg = r1(kg); if (kg < 20 || kg > 400) { toast('That weight looks off'); return; }
-  S.user.weight = kg; S.weights = S.weights.filter(([k]) => k !== today()); S.weights.push([today(), kg]); S.weights.sort(); save(); render(); sfx('add'); toast(`Weight logged: ${wFmt(kg)} ${wUnit()}`);
+  S.user.weight = kg; S.weights = S.weights.filter(([k]) => k !== today()); S.weights.push([today(), kg]); S.weights.sort(); save(); render(); sfx('add'); toast(`Weight was updated! ${wFmt(kg)} ${wUnit()}`); challengeToast();
 }
 function weightSheet() {
   sheet(`<h3>Weight history</h3><div class="meal-list">${[...S.weights].reverse().slice(0, 30).map(([k, v], i, a) => { const prev = a[i + 1]?.[1]; return `<div class="mi"><div class="th">⚖️</div><div><b>${wFmt(v)} ${wUnit()}</b><small>${new Date(k + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}${prev != null ? ` • ${v - prev >= 0 ? '+' : ''}${wFmt(v - prev)}` : ''}</small></div></div>`; }).join('') || '<p>No weigh-ins yet.</p>'}</div>
@@ -558,9 +564,11 @@ function addMeal(m, k = today()) {
   if (m.items) { for (const it of m.items) { S.recentFoods = [it, ...S.recentFoods.filter((x) => x.name !== it.name)].slice(0, 15); } }
   save(); closeSheet(); $$('.full').forEach((f) => f.remove()); stopCam();
   if (page !== 'day' || viewDay !== k) { page = k === today() ? 'home' : 'day'; viewDay = k; } render(); sfx('add');
-  toast(`Logged! ${scoreWord(mealScore(m))} meal · ${mealScore(m)}`);
+  const first = k === today() && day(k).meals.length === 1;
+  if (first) setTimeout(() => streakPage(true), 500); else toast(`${pugSays('meal')} ${scoreWord(mealScore(m))} meal · ${mealScore(m)}`);
+  if (k === today()) puzzleTick(); challengeToast();
 }
-function openAdd(k) { openCam(k); }   // 2026-12-29 (user: "make it simpler, like BitePal"): + opens the camera straight away
+function openAdd(k) { if ($('.pmenu-wrap')) closePlus(); else plusMenu(k); }   // BitePal's dark + menu (extras.js)   // 2026-12-29 (user: "make it simpler, like BitePal"): + opens the camera straight away
 function myMealsSheet(k) {
   const seen = new Set(), list = []; Object.keys(S.days).sort().reverse().forEach((d) => [...S.days[d].meals].reverse().forEach((m) => { if (!seen.has(m.name)) { seen.add(m.name); list.push(m); } }));
   sheet(`<h3>My meals</h3><div class="meal-list">${list.slice(0, 25).map((m, i) => `<button class="mi" data-i="${i}"><div class="th">${m.photo ? `<img src="${m.photo}" alt="">` : esc(m.em || '🍽️')}</div><div><b>${esc(m.name)}</b><small>${num(mealTotals(m).kcal)} kcal</small></div><span class="add">+</span></button>`).join('') || '<p>Meals you log show up here so you can log them again in one tap.</p>'}</div><button class="btn light" data-srch>🔍 Search food</button>`, (sh) => {
@@ -742,57 +750,9 @@ function slider(key, val, min, max, step, show) {
   return `<div class="dial"><button class="dial-b" data-d="-${step}" aria-label="less">−</button><div class="dial-v" data-show>${show(val)}</div><button class="dial-b" data-d="${step}" aria-label="more">+</button></div>
     <input class="range" type="range" data-r="${key}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${key}">`;
 }
-function onboarding(redo = false) {
-  const u = S.user; let step = 0; const ob = document.createElement('div'); ob.className = 'ob'; app.appendChild(ob);
-  const typical = () => { const t = TYPICAL[u.sex === 'male' ? 'male' : 'female'][clamp(u.age, 8, 19)]; return t; };
-  const ftin = (cm) => { const i = Math.round(cm / 2.54); return `${Math.floor(i / 12)}′ ${i % 12}″`; };
-  const steps = [
-    () => `<div class="pugwrap">${pugSVG('happy')}</div><h2>Hi! I'm your food buddy</h2><p>Log what you eat and I stay happy. What should you call me?</p><input class="field" data-f="pug" value="${esc(S.pugName)}" maxlength="16">`,
-    () => `<h2>What's your name?</h2><p>So ${esc(S.pugName)} can cheer you on.</p><input class="field" data-f="name" value="${esc(u.name)}" maxlength="20" placeholder="your name">`,
-    () => `<h2>Are you a boy or a girl?</h2><p>Bodies use energy a bit differently, so the calorie formula needs this.</p><div class="opts"><button class="opt${u.sex === 'female' ? ' on' : ''}" data-sex="female">👧 Girl / woman</button><button class="opt${u.sex === 'male' ? ' on' : ''}" data-sex="male">👦 Boy / man</button></div>`,
-    () => `<h2>How old are you?</h2><p>Your age changes how much energy you need.</p>${slider('age', u.age, 8, 90, 1, (v) => `${v} <small>years</small>`)}`,
-    () => `<h2>How tall are you?</h2><div class="grid2" style="margin-bottom:6px"><button class="opt${!imp() ? ' on' : ''}" data-u="metric">cm · kg</button><button class="opt${imp() ? ' on' : ''}" data-u="imperial">ft · lb</button></div>
-      ${slider('height', u.height, 100, 220, 1, (v) => imp() ? ftin(v) : `${v} <small>cm</small>`)}<p style="margin-top:10px">Tip: stand against a wall without shoes, put a book flat on your head, mark it, and measure to the floor.</p>
-      <button class="linkrow" data-typ="height">I don't know · use typical for my age</button>`,
-    () => `<h2>How much do you weigh?</h2>${slider('weight', u.weight, 20, 200, .5, (v) => `${wFmt(v)} <small>${wUnit()}</small>`)}<p style="margin-top:10px">Tip: step on a scale in the morning, before breakfast, without shoes. ${isKid() ? 'Ask a grown-up to help.' : ''}</p>
-      <button class="linkrow" data-typ="weight">I don't know · use typical for my age</button>`,
-    () => isKid() ? `<div class="pugwrap">${pugSVG('happy')}</div><h2>Growing strong 💪</h2><p>You're still growing, so ${esc(S.pugName)} will never give you a calorie cut. Your plan is about eating well, drinking water and moving. Weight goals are something to talk about with a doctor and your family.</p>`
-      : `<h2>Your goal weight</h2><p>Same as now = keep it steady.</p>${slider('goal', u.goalWeight, 30, 200, .5, (v) => `${wFmt(v)} <small>${wUnit()}</small>`)}`,
-    () => `<h2>How active are you?</h2><div class="opts">${Object.entries(ACTIVITY).map(([k, v]) => `<button class="opt${u.activity === k ? ' on' : ''}" data-act2="${k}">${v[0]}<small style="display:block;font-weight:500;color:var(--mute);margin-top:2px">${v[1]}</small></button>`).join('')}</div>`,
-    () => `<h2>How do you like to eat?</h2><div class="opts">${Object.entries(DIETS).filter(([k]) => !isKid() || (k !== 'keto' && k !== 'lowcarb')).map(([k, v]) => `<button class="opt${u.diet === k ? ' on' : ''}" data-diet="${k}">${v[0]}</button>`).join('')}</div>${isKid() ? '<p style="margin-top:10px">Keto and low carb are hidden: growing bodies need carbs for energy.</p>' : ''}`,
-    () => `<div class="pugwrap" style="width:120px">${pugSVG('yum')}</div><h2>How many calories you need</h2>${planHTML(calcGoals(), u)}<button class="linkrow" data-src>How we worked this out ›</button>`,
-  ];
-  const read = () => $$('[data-f]', ob).forEach((i) => { const v = i.value.trim(); if (i.dataset.f === 'pug' && v) S.pugName = v; if (i.dataset.f === 'name') u.name = v; });
-  const draw = () => {
-    ob.innerHTML = `<div class="stepdots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>${step ? '<button class="back" data-b style="align-self:flex-start">‹</button>' : redo ? '<button class="back" data-x style="align-self:flex-start">✕</button>' : ''}${steps[step]()}<div class="spacer"></div><button class="btn" data-n>${step === steps.length - 1 ? "Let's go!" : 'Continue'}</button>`;
-    $$('[data-sex]', ob).forEach((b) => b.onclick = () => { u.sex = b.dataset.sex; draw(); });
-    $$('[data-u]', ob).forEach((b) => b.onclick = () => { S.settings.units = b.dataset.u; draw(); });
-    $$('[data-act2]', ob).forEach((b) => b.onclick = () => { u.activity = b.dataset.act2; draw(); });
-    $$('[data-diet]', ob).forEach((b) => b.onclick = () => { u.diet = b.dataset.diet; draw(); });
-    const r = $('[data-r]', ob); if (r) {
-      const key = r.dataset.r, set = (v) => { v = clamp(+v, +r.min, +r.max); if (key === 'age') { u.age = r0(v); } else if (key === 'height') u.height = r0(v); else if (key === 'weight') { u.weight = r1(v); u.goalWeight = u.weight; } else u.goalWeight = r1(v);
-        r.value = v; $('[data-show]', ob).innerHTML = steps[step]().match(/data-show>([\s\S]*?)<\/div>/)[1]; };
-      r.oninput = () => set(r.value);
-      $$('[data-d]', ob).forEach((b) => b.onclick = () => { set(+r.value + +b.dataset.d); sfx(); });
-    }
-    const typ = $('[data-typ]', ob); if (typ) typ.onclick = () => { const [h, w] = typical(); if (typ.dataset.typ === 'height') u.height = h; else { u.weight = w; u.goalWeight = w; } draw(); toast('Using a typical value for your age. You can change it later in settings.'); };
-    const src = $('[data-src]', ob); if (src) src.onclick = () => sheet(`<h3>How we worked this out</h3>${sourcesHTML()}`);
-    const cnt = $('[data-count]', ob); if (cnt) { const end = +cnt.dataset.count, t0 = performance.now(); const tick = (t) => { const p = Math.min(1, (t - t0) / 900); cnt.firstChild.textContent = num(end * (1 - Math.pow(1 - p, 3))) + ' '; if (p < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
-    const bk = $('[data-b]', ob); if (bk) bk.onclick = () => { read(); step--; draw(); };
-    const xx = $('[data-x]', ob); if (xx) xx.onclick = () => { ob.remove(); render(); };
-    $('[data-n]', ob).onclick = () => { read(); sfx(); if (step < steps.length - 1) { step++; draw(); return; }
-      if (isKid() && (u.diet === 'keto' || u.diet === 'lowcarb')) u.diet = 'balanced';
-      const keep = redo ? { steps: G().steps, burn: G().burn } : {};
-      S.goals = { ...calcGoals(), ...keep }; S.weights = S.weights.filter(([k]) => k !== today()).concat([[today(), u.weight]]).sort();
-      if (!redo) { S.onboarded = true; S.start = today(); S.coins = 50; }
-      save(); ob.remove(); render(); confetti(); toast(redo ? 'Fresh plan ready!' : `Welcome! ${S.pugName} gave you 50 coins`); };
-  };
-  draw();
-}
-
 // ---------- start ----------
 render();
-if (!S.onboarded) onboarding();
+// (onboard.js starts the onboarding once it has loaded)
 setInterval(() => { if (page === 'home' || page === 'day') { const el = $('[data-fast]'); if (el && S.fast.start) { const e = (Date.now() - S.fast.start) / 36e5; el.textContent = `${Math.floor(e)}h ${String(Math.floor((e % 1) * 60)).padStart(2, '0')}m`; } } }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('.sheet, .full, .ob')) render(); });
 // for automated tests (tools/test): read the state from outside

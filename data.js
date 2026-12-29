@@ -65,13 +65,13 @@ const DAILY = [
   { id: 'mindful', n: 'Eat mindfully', d: 'Score 70+ on 3 meals', ic: '🧠', coins: 40, t: (d) => [Math.min(3, d.good), 3] },
   { id: 'drink', n: 'Stay hydrated', d: 'Reach your water goal', ic: '💧', coins: 20, t: (d) => [d.waterPct >= 1 ? 1 : 0, 1] },
 ];
-const WEEKLY = [
-  { id: 'water5', n: 'Water champ', d: 'Hit your water goal 5 days', ic: '💧', coins: 100, t: (w) => [Math.min(5, w.waterDays), 5] },
-  { id: 'weigh', n: 'Track progress', d: 'Log your weight', ic: '⚖️', coins: 100, t: (w) => [Math.min(1, w.weighIns), 1] },
+const WEEKLY = [   // 2026-12-29: the same weekly challenges as BitePal
+  { id: 'streak5', n: 'Keep the streak', d: 'Stay active 5 days', ic: '🔥', coins: 100, t: (w) => [Math.min(5, w.logDays), 5] },
+  { id: 'cal5', n: 'Calorie control', d: 'Hit your calorie goal 5 days', ic: '⚡', coins: 150, t: (w) => [Math.min(5, w.calDays), 5] },
+  { id: 'water5', n: 'Hydration hero', d: 'Hit your water goal 5 days', ic: '💧', coins: 100, t: (w) => [Math.min(5, w.waterDays), 5] },
   { id: 'fast3', n: 'Fasting flow', d: 'Reach your fasting goal 3 times', ic: '🌙', coins: 100, t: (w) => [Math.min(3, w.fasts), 3] },
-  { id: 'fiber4', n: 'Fiber focus', d: 'Reach your fiber goal 4 days', ic: '🌾', coins: 200, t: (w) => [Math.min(4, w.fiberDays), 4] },
-  { id: 'move', n: 'Move it', d: 'Log 3 workouts', ic: '🏃', coins: 150, t: (w) => [Math.min(3, w.workouts), 3] },
-  { id: 'logger', n: 'Food diary', d: 'Log food 6 days', ic: '📒', coins: 200, t: (w) => [Math.min(6, w.logDays), 6] },
+  { id: 'weigh', n: 'Track progress', d: 'Log your weight', ic: '⚖️', coins: 100, t: (w) => [Math.min(1, w.weighIns), 1] },
+  { id: 'fiber4', n: 'Fiber focus', d: 'Keep optimal fiber 4 days', ic: '🌾', coins: 200, t: (w) => [Math.min(4, w.fiberDays), 4] },
 ];
 // awards (the hexagons on the nutrition score card)
 const AWARDS = [
