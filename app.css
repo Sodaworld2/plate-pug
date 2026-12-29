@@ -28,15 +28,13 @@ input, textarea, select { font: inherit; color: inherit; }
 .tile.ready { animation: wob 1.2s infinite; }
 @keyframes wob { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 .pugwrap { position: absolute; left: 50%; bottom: 46px; width: 180px; transform: translateX(-50%); cursor: pointer; }
-.pug { width: 100%; display: block; overflow: visible; }
-.pug .pug-head, .pug .pug-hat { transform-origin: 100px 150px; animation: bob 2.6s ease-in-out infinite; }
-.pug .pug-tail { transform-origin: 150px 176px; animation: wag .5s ease-in-out infinite alternate; }
-.pug .pug-eyes { transform-origin: 100px 92px; animation: blink 4.5s infinite; }
-.pug.jump { animation: jump .6s ease; }
-@keyframes bob { 50% { transform: translateY(3px) rotate(-1.5deg); } }
-@keyframes wag { to { transform: rotate(16deg); } }
-@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
-@keyframes jump { 40% { transform: translateY(-26px) scale(1.04, .96); } 70% { transform: translateY(0) scale(1.06, .92); } }
+.pug { position: relative; width: 100%; aspect-ratio: 200 / 230; display: block; }
+.pug .pug-pic { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); transform-origin: 50% 100%; animation: bob 2.6s ease-in-out infinite; user-select: none; -webkit-user-drag: none; }
+.pug .pug-hats { position: absolute; inset: 0; width: 100%; height: 100%; animation: bobhat 2.6s ease-in-out infinite; }
+.pug.jump .pug-pic, .pug.jump .pug-hats { animation: jump .6s ease; }
+@keyframes bob { 50% { transform: translateX(-50%) scale(1.02, .98); } }
+@keyframes bobhat { 50% { transform: translateY(1.5%); } }
+@keyframes jump { 40% { translate: 0 -26px; } 70% { translate: 0 0; scale: 1.04 .94; } }
 .bar-row { position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
 .chip-y { display: inline-flex; align-items: center; gap: 6px; background: none; color: #fff; font: 800 17px system-ui; text-shadow: 0 1px 0 rgba(0,0,0,.18); }
 .chip-y .cal { width: 24px; height: 24px; }
@@ -230,7 +228,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .ob { position: absolute; inset: 0; z-index: 60; background: var(--y); display: flex; flex-direction: column; padding: calc(30px + var(--sat)) 22px calc(24px + var(--sab)); overflow-y: auto; }
 .ob h2 { font: 800 30px/1.1 system-ui; color: var(--ink); margin: 10px 0 6px; }
 .ob p { margin: 0 0 14px; color: #5c4a00; }
-.ob .pugwrap { position: relative; left: auto; bottom: auto; transform: none; margin: 0 auto; width: 150px; }
+.ob .pugwrap { position: relative; left: auto; bottom: auto; transform: none; margin: 0 auto; width: 170px; }
 .ob .opt { background: rgba(255,255,255,.6); }
 .ob .opt.on { background: #fff; }
 .ob .field { border-color: transparent; }
@@ -248,3 +246,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .confetti { position: absolute; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
 .confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: fall 1.6s ease-in forwards; }
 @keyframes fall { to { transform: translateY(950px) rotate(720deg); } }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; align-items: center; padding: 14px 0 calc(18px + var(--sab)); background: linear-gradient(transparent, #fff 30%); z-index: 3; }
+.dock .camside { background: var(--bg); color: var(--ink); }
+.dock .camside.on { background: var(--ink); color: #fff; }
+.shutter.small { width: 64px; height: 64px; border: 4px solid var(--ink); }
+.shutter.small::after { background: var(--ink); inset: 5px; }

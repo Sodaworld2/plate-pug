@@ -1,2 +1,2 @@
 { "name": "Plate Pug", "short_name": "Plate Pug", "start_url": "./", "display": "standalone", "background_color": "#FFCF33", "theme_color": "#FFCF33",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }] }
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }] }

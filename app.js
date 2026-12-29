@@ -527,18 +527,11 @@ function addMeal(m, k = today()) {
   if (page !== 'day' || viewDay !== k) { page = k === today() ? 'home' : 'day'; viewDay = k; } render(); sfx('add');
   toast(`Logged! ${scoreWord(mealScore(m))} meal · ${mealScore(m)}`);
 }
-function openAdd(k) {
-  sheet(`<h3>Log food</h3><div class="addgrid"><button data-a="scan"><span>📸</span>Scan meal<small>photo of your plate</small></button><button data-a="describe"><span>✍️</span>Describe meal<small>type or say what you ate</small></button>
-    <button data-a="search"><span>🔎</span>Search food<small>7,000+ foods</small></button><button data-a="barcode"><span>▥</span>Scan barcode<small>packaged food</small></button></div>
-    <div class="grid2" style="margin-top:6px"><button class="opt" data-a="water">💧 +1 glass of water</button><button class="opt" data-a="workout">🏃 Add a workout</button><button class="opt" data-a="weight">⚖️ Log weight</button><button class="opt" data-a="mine">⭐ My meals</button></div>`, (sh) => {
-    $$('[data-a]', sh).forEach((b) => b.onclick = () => { const a = b.dataset.a; closeSheet();
-      if (a === 'scan') openCam(k, 'meal'); else if (a === 'barcode') openCam(k, 'barcode'); else if (a === 'describe') openDescribe(k); else if (a === 'search') openSearch(k);
-      else if (a === 'water') { day(k).water += 250; sfx('water'); waterCheer(k); save(); render(); } else if (a === 'workout') workoutSheet(k); else if (a === 'weight') act('weigh', { closest: () => null, dataset: {} }); else myMealsSheet(k); });
-  });
-}
+function openAdd(k) { openCam(k); }   // 2026-12-29 (user: "make it simpler, like BitePal"): + opens the camera straight away
 function myMealsSheet(k) {
   const seen = new Set(), list = []; Object.keys(S.days).sort().reverse().forEach((d) => [...S.days[d].meals].reverse().forEach((m) => { if (!seen.has(m.name)) { seen.add(m.name); list.push(m); } }));
-  sheet(`<h3>My meals</h3><div class="meal-list">${list.slice(0, 25).map((m, i) => `<button class="mi" data-i="${i}"><div class="th">${m.photo ? `<img src="${m.photo}" alt="">` : esc(m.em || '🍽️')}</div><div><b>${esc(m.name)}</b><small>${num(mealTotals(m).kcal)} kcal</small></div><span class="add">+</span></button>`).join('') || '<p>Meals you log show up here so you can log them again in one tap.</p>'}</div>`, (sh) => {
+  sheet(`<h3>My meals</h3><div class="meal-list">${list.slice(0, 25).map((m, i) => `<button class="mi" data-i="${i}"><div class="th">${m.photo ? `<img src="${m.photo}" alt="">` : esc(m.em || '🍽️')}</div><div><b>${esc(m.name)}</b><small>${num(mealTotals(m).kcal)} kcal</small></div><span class="add">+</span></button>`).join('') || '<p>Meals you log show up here so you can log them again in one tap.</p>'}</div><button class="btn light" data-srch>🔍 Search food</button>`, (sh) => {
+    $('[data-srch]', sh).onclick = () => { closeSheet(); openSearch(k); };
     $$('[data-i]', sh).forEach((b) => b.onclick = () => { const m = list[+b.dataset.i]; addMeal({ ...JSON.parse(JSON.stringify(m)), id: uid(), at: Date.now(), slot: slotNow() }, k); }); });
 }
 // food item from FoodBrain (per 100 g) → our item
@@ -567,13 +560,22 @@ function resultSheet(items, k, opts = {}) {
   const sh = sheet(''); draw(sh);
 }
 
+// the dock at the bottom of the camera, describe and search screens (same 3 buttons everywhere, like BitePal)
+function dock(f, k, here) {
+  const d = document.createElement('div'); d.className = 'dock';
+  d.innerHTML = `<button class="camside${here === 'search' ? ' on' : ''}" data-dk="search" aria-label="search food">🔍</button><button class="shutter small" data-dk="cam" aria-label="camera"></button><button class="camside${here === 'describe' ? ' on' : ''}" data-dk="describe" aria-label="describe"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g fill="currentColor"><rect x="5.5" y="9" width="2" height="2" rx=".5"/><rect x="9" y="9" width="2" height="2" rx=".5"/><rect x="12.5" y="9" width="2" height="2" rx=".5"/><rect x="16" y="9" width="2" height="2" rx=".5"/><rect x="7" y="13.5" width="10" height="2" rx="1"/></g></svg></button>`;
+  f.appendChild(d);
+  $('[data-dk="search"]', d).onclick = () => { if (here !== 'search') { f.remove(); openSearch(k); } };
+  $('[data-dk="describe"]', d).onclick = () => { if (here !== 'describe') { f.remove(); openDescribe(k); } };
+  $('[data-dk="cam"]', d).onclick = () => { f.remove(); openCam(k); };
+}
 // describe
 function openDescribe(k, preset = '') {
   const f = document.createElement('div'); f.className = 'full describe';
   f.innerHTML = `<div style="padding:calc(14px + var(--sat)) 18px 0;display:flex;justify-content:space-between"><button class="x" aria-label="close">✕</button><button class="btn" style="width:auto;margin:0;padding:10px 18px" data-go2>Add</button></div>
-    <div style="padding:14px 18px;flex:1;overflow-y:auto"><div style="display:flex;gap:8px"><textarea placeholder="Describe what you ate (e.g. 2 boiled eggs and avocado toast)">${esc(preset)}</textarea>${'webkitSpeechRecognition' in window || 'SpeechRecognition' in window ? '<button class="mic" aria-label="say it">🎤</button>' : ''}</div>
+    <div style="padding:14px 18px 110px;flex:1;overflow-y:auto"><div style="display:flex;gap:8px"><textarea placeholder="Describe what you ate (e.g. 2 boiled eggs and avocado toast)">${esc(preset)}</textarea>${'webkitSpeechRecognition' in window || 'SpeechRecognition' in window ? '<button class="mic" aria-label="say it">🎙️</button>' : ''}</div>
     <div class="rec"><span>Recents</span><button data-clear>Clear all</button></div><div class="recents">${S.recentText.map((t, i) => `<button class="recent" data-i="${i}"><span class="spark">✦</span><span class="t">${esc(t)}</span><span>↖</span></button>`).join('') || '<p style="color:var(--mute)">What you describe shows up here.</p>'}</div></div>`;
-  app.appendChild(f); const ta = $('textarea', f); setTimeout(() => ta.focus(), 300);
+  app.appendChild(f); dock(f, k, 'describe'); const ta = $('textarea', f); setTimeout(() => ta.focus(), 300);
   $('.x', f).onclick = () => f.remove();
   $('[data-clear]', f).onclick = () => { S.recentText = []; save(); $('.recents', f).innerHTML = ''; };
   $$('[data-i]', f).forEach((b) => b.onclick = () => { ta.value = S.recentText[+b.dataset.i]; ta.focus(); });
@@ -584,43 +586,65 @@ function openDescribe(k, preset = '') {
     S.recentText = [text, ...S.recentText.filter((t) => t !== text)].slice(0, 12); save();
     const b = $('[data-go2]', f); b.disabled = true; b.textContent = 'Thinking…';
     try { await FoodBrain.load(); } catch (e) { b.disabled = false; b.textContent = 'Add'; toast('Could not load the food list. Check your internet once.'); return; }
-    const res = FoodBrain.parse(text), items = res.filter((r) => !r.unknown).map((r) => fromDB(r.item, r.grams)), miss = res.filter((r) => r.unknown).map((r) => r.text);
+    const res = FoodBrain.parse(text), items = res.filter((r) => !r.unknown).map((r) => fromDB(r.item, r.grams)), miss = [];
+    for (const r of res.filter((x) => x.unknown)) { const hit = (await offSearch(r.text, 1))[0]; if (hit) items.push(hit); else miss.push(r.text); }   // not in the USDA list: try packaged foods online
     b.disabled = false; b.textContent = 'Add';
     if (!items.length) { toast('I couldn’t find those foods. Try simpler words like "2 eggs and toast".'); return; }
     f.remove(); resultSheet(items, k, { title: 'Your meal', note: miss.length ? `Couldn’t find: ${miss.join(', ')}. Add it with “Add another food”.` : 'Check the amounts, then add it.' });
   };
 }
+// Open Food Facts search (packaged + branded foods, free, no key). Values per 100 g.
+async function offSearch(q, n = 12) {
+  try {
+    const r = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=${n + 6}&fields=product_name,brands,nutriments,serving_quantity,code`).then((x) => x.json());
+    return (r.hits || []).filter((p) => p.product_name && p.nutriments && p.nutriments['energy-kcal_100g'] != null).slice(0, n).map((p) => {
+      const nu = p.nutriments, br = (Array.isArray(p.brands) ? p.brands[0] : p.brands || '').replace(/^xx:/, '').replace(/-/g, ' ');
+      return { name: [p.product_name, br].filter(Boolean).join(', '), em: '🛒', kcal: +nu['energy-kcal_100g'] || 0, c: +nu.carbohydrates_100g || 0, f: +nu.fat_100g || 0, p: +nu.proteins_100g || 0,
+        fib: +nu.fiber_100g || 0, sug: +nu.sugars_100g || 0, salt: +nu.salt_100g || 0, grams: r0(+p.serving_quantity || 100), amt: p.serving_quantity ? '1 serving' : '100 g', online: true };
+    });
+  } catch (e) { return []; }
+}
 // search
 function openSearch(k, onPick) {
   const f = document.createElement('div'); f.className = 'full';
-  f.innerHTML = `<div style="padding:calc(14px + var(--sat)) 18px 8px;display:flex;gap:10px;align-items:center"><button class="x" aria-label="close">✕</button><input class="field" style="margin:0;border:0;font-size:22px;font-weight:600;padding:6px 0" placeholder="Search food…" autocomplete="off"></div>
-    <div style="padding:0 18px;flex:1;overflow-y:auto" class="res"></div>`;
-  app.appendChild(f); const inp = $('input', f), res = $('.res', f); setTimeout(() => inp.focus(), 300); $('.x', f).onclick = () => f.remove();
-  const row = (it, i) => `<div class="recent" data-i="${i}"><span class="th" style="width:40px;height:40px;border-radius:50%;background:#FFF4D6;display:grid;place-items:center;font-size:22px;flex:none">${esc(it.em)}</span><span class="t">${esc(it.name.split(',').slice(0, 2).join(','))}<small>${r0(it.grams)} g · ${num(itemNut(it).kcal)} kcal</small></span><button class="mic" data-add="${i}" aria-label="add">+</button></div>`;
-  let cur = [];
-  const show = (list, head) => { cur = list; res.innerHTML = `<div class="rec"><span>${head}</span>${head === 'Recent' && list.length ? '<button data-clr>Clear all</button>' : ''}</div>` + (list.map(row).join('') || '<p style="color:var(--mute)">No foods found. Try another word.</p>');
-    $$('[data-i]', res).forEach((r) => r.onclick = () => { const it = cur[+r.dataset.i]; f.remove(); if (onPick) onPick({ ...it }); else resultSheet([it], k, { title: 'How much?' }); });
-    $$('[data-add]', res).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const it = cur[+b.dataset.add]; f.remove(); if (onPick) onPick({ ...it }); else addMeal({ name: it.name.split(',')[0], em: it.em, items: [{ ...it }] }, k); });
-    const clr = $('[data-clr]', res); if (clr) clr.onclick = () => { S.recentFoods = []; save(); show([], 'Recent'); }; };
-  show(S.recentFoods, 'Recent');
-  let t = 0; inp.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const q = inp.value.trim(); if (!q) { show(S.recentFoods, 'Recent'); return; }
-    if (!FoodBrain.ready) { res.innerHTML = '<div style="text-align:center;padding:30px"><div class="spin dark"></div>Loading 7,000 foods…</div>'; try { await FoodBrain.load(); } catch (e) { res.innerHTML = '<p>Could not load the food list. Check your internet.</p>'; return; } }
-    show(FoodBrain.search(q, 25).map((r) => fromDB(r.item, r.grams)), 'Results'); }, 180); };
+  f.innerHTML = `<div style="padding:calc(14px + var(--sat)) 18px 8px"><button class="x" aria-label="close">✕</button></div>
+    <div style="padding:0 18px"><input class="field" style="margin:0;border:0;font-size:24px;font-weight:600;padding:6px 0" placeholder="Search food…" autocomplete="off" enterkeyhint="search"></div>
+    <div style="padding:0 18px 110px;flex:1;overflow-y:auto" class="res"></div>`;
+  app.appendChild(f); if (!onPick) dock(f, k, 'search');
+  const inp = $('input', f), res = $('.res', f); setTimeout(() => inp.focus(), 300); $('.x', f).onclick = () => f.remove();
+  const row = (it, i) => `<div class="recent" data-i="${i}"><span class="th" style="width:40px;height:40px;border-radius:50%;background:#FFF4D6;display:grid;place-items:center;font-size:22px;flex:none">${esc(it.em)}</span><span class="t">${esc(it.name.split(',').slice(0, 2).join(','))}${it.online ? '' : ' <span style="color:var(--green)">●</span>'}<small>⌄ ${esc(it.amt || '1 serving')} (${r0(it.grams)} g) · ${num(itemNut(it).kcal)} kcal</small></span><button class="mic" data-add="${i}" aria-label="add">+</button></div>`;
+  let cur = [], q0 = '';
+  const pickIt = (it, quick) => { f.remove(); if (onPick) onPick({ ...it }); else if (quick) addMeal({ name: it.name.split(',')[0], em: it.em, items: [{ ...it }] }, k); else resultSheet([it], k, { title: 'How much?' }); };
+  const show = (groups) => { cur = groups.flatMap((g) => g[1]); let i = 0;
+    res.innerHTML = groups.map(([head, list, extra]) => `<div class="rec"><span>${head}</span>${extra || ''}</div>` + (list.length ? list.map((it) => row(it, i++)).join('') : `<p style="color:var(--mute);font-size:13px">${head === 'Recent' ? 'Foods you add show up here.' : head.startsWith('Packaged') ? 'Looking online…' : 'No foods found. Try another word.'}</p>`)).join('');
+    $$('[data-i]', res).forEach((r) => r.onclick = () => pickIt(cur[+r.dataset.i]));
+    $$('[data-add]', res).forEach((b) => b.onclick = (e) => { e.stopPropagation(); pickIt(cur[+b.dataset.add], true); });
+    const clr = $('[data-clr]', res); if (clr) clr.onclick = () => { S.recentFoods = []; save(); show([['Recent', []]]); }; };
+  show([['Recent', S.recentFoods, S.recentFoods.length ? '<button data-clr>Clear all</button>' : '']]);
+  let t = 0; inp.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const q = inp.value.trim(); q0 = q;
+    if (!q) { show([['Recent', S.recentFoods, S.recentFoods.length ? '<button data-clr>Clear all</button>' : '']]); return; }
+    if (/^\d{8,14}$/.test(q)) { res.innerHTML = '<p style="color:var(--mute)">Looking up this barcode…</p>'; f.remove(); lookupBarcode(q, k, null); return; }   // typed a barcode number
+    if (!FoodBrain.ready) { res.innerHTML = '<div style="text-align:center;padding:30px"><div class="spin dark"></div>Loading 7,000 foods…</div>'; try { await FoodBrain.load(); } catch (e) {} }
+    const local = FoodBrain.ready ? FoodBrain.search(q, 15).map((r) => ({ ...fromDB(r.item, r.grams), amt: r.amount || '1 serving' })) : [];
+    show([['Foods', local], ['Packaged foods', []]]);
+    if (q.length < 3) return;
+    const online = await offSearch(q, 12); if (q0 !== q) return;   // typed more meanwhile
+    show([['Foods', local], ['Packaged foods', online]]); }, 250); };
 }
-// camera: meal photos + barcodes
+// camera: meal photos + barcodes (always both, like BitePal: "Scan meal, barcode or nutrition label")
 let camStream = null, camLoop = 0;
 function stopCam() { clearInterval(camLoop); camLoop = 0; camStream?.getTracks().forEach((t) => t.stop()); camStream = null; }
-async function openCam(k, mode) {
+async function openCam(k) {
   const f = document.createElement('div'); f.className = 'full cam';
   f.innerHTML = `<video playsinline muted autoplay></video><div class="topbar"><button class="x" aria-label="close">✕</button><button class="x" data-torch aria-label="flash">⚡</button></div>
-    <div class="hint">${mode === 'barcode' ? 'Point at a barcode' : 'Scan meal, barcode or nutrition label'}</div><div class="frame"><i></i><i></i><i></i><i></i></div>
-    <button class="mymeals" data-mine>${mode === 'barcode' ? '⌨︎ Type the barcode' : '🔖 My meals'}</button>
-    <div class="shutterbar"><label class="camside" aria-label="photo from library">🖼️<input type="file" accept="image/*"></label><button class="shutter" aria-label="take photo"></button><button class="camside" data-kb aria-label="describe instead">⌨︎</button></div>`;
+    <div class="hint">Scan meal, barcode or nutrition label</div><div class="frame"><i></i><i></i><i></i><i></i></div>
+    <button class="mymeals" data-mine>🔖 My meals</button>
+    <div class="shutterbar"><label class="camside" aria-label="photo from library">🖼️<input type="file" accept="image/*"></label><button class="shutter" aria-label="take photo"></button><button class="camside" data-kb aria-label="describe instead"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g fill="currentColor"><rect x="5.5" y="9" width="2" height="2" rx=".5"/><rect x="9" y="9" width="2" height="2" rx=".5"/><rect x="12.5" y="9" width="2" height="2" rx=".5"/><rect x="16" y="9" width="2" height="2" rx=".5"/><rect x="7" y="13.5" width="10" height="2" rx="1"/></g></svg></button></div>`;
   app.appendChild(f); const video = $('video', f);
   const close = () => { stopCam(); f.remove(); };
   $('.x', f).onclick = close;
   $('[data-kb]', f).onclick = () => { close(); openDescribe(k); };
-  $('[data-mine]', f).onclick = () => { if (mode === 'barcode') askText('Barcode number', '', (v) => lookupBarcode(v.replace(/\D/g, ''), k, close), 'e.g. 5000159484695'); else { close(); myMealsSheet(k); } };
+  $('[data-mine]', f).onclick = () => { close(); myMealsSheet(k); };
   $('input', f).onchange = (e) => { const file = e.target.files[0]; if (!file) return; const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), s = Math.min(1, 900 / Math.max(img.width, img.height)); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); readMeal(c, k, f); }; img.src = URL.createObjectURL(file); };
   $('.shutter', f).onclick = () => { if (!camStream) { $('input', f).click(); return; } const c = document.createElement('canvas'), s = Math.min(1, 900 / Math.max(video.videoWidth, video.videoHeight)); c.width = video.videoWidth * s; c.height = video.videoHeight * s; c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); readMeal(c, k, f); };
   try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); video.srcObject = camStream; await video.play().catch(() => {}); }
