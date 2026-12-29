@@ -190,7 +190,7 @@ function cardsFor(k) { return S.settings.order.filter((c) => !S.settings.hidden.
 function homeHTML() {
   const g = S.giftAt - Date.now(), gl = g <= 0 ? 'open!' : g > 864e5 ? `${Math.floor(g / 864e5)}d ${Math.floor(g % 864e5 / 36e5)}h` : `${Math.floor(g / 36e5)}h ${Math.floor(g % 36e5 / 6e4)}m`;
   const stars = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 23) % 30}%;animation-delay:${i * .3}s"></i>`).join('');
-  return `<div class="hero"><div class="stars">${stars}</div><h1>${esc(S.pugName)}</h1><div class="hearts">${[0, 1, 2, 3].map((i) => IC.heart(i < hearts())).join('')}</div>
+  return `<div class="hero"><div class="stars">${stars}</div><i class="cloud c1"></i><i class="cloud c2"></i><svg class="house" viewBox="0 0 60 50"><path d="M6 24 30 6l24 18v24H6z" fill="#fff"/><path d="M2 26 30 4l28 22" fill="none" stroke="#3E63DD" stroke-width="5" stroke-linejoin="round"/><rect x="24" y="30" width="12" height="18" rx="3" fill="#FFCF33"/></svg><h1>${esc(S.pugName)}</h1><div class="hearts">${[0, 1, 2, 3].map((i) => IC.heart(i < hearts())).join('')}</div>
     <button class="gear" data-go="settings" aria-label="settings">${IC.gear}</button>
     <div class="side"><button class="tile gift${g <= 0 ? ' ready' : ''}" data-act="gift"><div class="ic">🎁</div>${gl}</button><button class="tile freeze" data-act="puzzle"><div class="ic">${S.puzzle ? '🧩' : '❄️'}</div>${S.puzzle ? S.puzzle.days.length : 0} / 9</button></div>
     <div class="pugwrap" data-act="pug">${pugSVG(pugMood(), S.hat)}</div>
@@ -214,9 +214,9 @@ const CARD = {
     return `<div class="card" data-k="${k}"><button class="lbl" data-act="eaten-mode">${left ? 'Calories left' : 'Calories eaten'} <span class="sw">⇅</span></button>
       <div class="big">${num(left ? Math.max(0, t.goal - t.kcal) : t.kcal)}</div>
       <div class="ring">${ring(pct, pct > 1.1 ? '#FF9F0A' : '#34C759')}<button data-act="add" aria-label="add food">+</button></div>
-      <div class="macros"><div class="m">Carbs<b>${r0(t.c)} / ${g.carbs} g</b>${bar(t.c, g.carbs, '#FFB020')}</div><div class="m">Fats<b>${r0(t.f)} / ${g.fat} g</b>${bar(t.f, g.fat, '#3B82F6')}</div><div class="m">Proteins<b>${r0(t.p)} / ${g.protein} g</b>${bar(t.p, g.protein, '#FF5A5F')}</div></div>
+      <div class="macros"${S.plus ? '' : ' data-act="plus"'}>${[['Carbs', t.c, g.carbs, '#FFB020'], ['Fats', t.f, g.fat, '#3B82F6'], ['Proteins', t.p, g.protein, '#FF5A5F']].map(([n, v, gl, col]) => `<div class="m">${n}${S.plus ? `<b>${r0(v)} / ${gl} g</b>${bar(v, gl, col)}` : `<div class="track"></div><b class="lk">🔒</b>`}</div>`).join('')}</div>
       <div class="thumbs">${d.meals.length ? d.meals.slice(-7).map((m) => `<button class="th" data-meal="${m.id}" aria-label="${esc(m.name)}">${m.photo ? `<img src="${m.photo}" alt="">` : esc(m.em || '🍽️')}</button>`).join('') : '<span style="color:var(--mute);font-size:13px;align-self:center">Tap + to log your first meal</span>'}</div>
-      <div class="foot">${pct >= .9 ? '<span class="ok">✓ Goal reached</span>' : `<span>${num(t.goal - t.kcal)} kcal to go</span>`}${dots('eaten-more')}</div></div>`;
+      <div class="foot">${pct >= .9 ? '<span class="ok">✓ Goal reached</span>' : `<span>${d.meals.length ? `${num(t.goal - t.kcal)} kcal to go` : `Goal: ${num(t.goal)} kcal`}</span>`}${dots('eaten-more')}</div></div>`;
   },
   burn(k) {
     const t = totals(k), g = G(), d = peekDay(k), left = S.ui.burnLeft, reached = t.burned >= g.burn;
@@ -228,7 +228,7 @@ const CARD = {
   },
   plan(k) {
     return `<div class="card"><div class="lbl">Meal plan</div><div class="meal-list">${planFor(k).map((r) => `<button class="mi" data-recipe="${esc(r.n)}"><div class="th"><img src="${r.pic}" alt=""></div><div><b>${esc(r.n)}</b><small>${r.kcal} kcal • ${r.min} min</small></div></button>`).join('')}</div>
-      <button class="linkrow" data-act="plan">View your personalized meal plan ›</button></div>`;
+      <button class="linkrow" data-act="${S.plus ? 'plan' : 'plus'}">${S.plus ? '' : '🔒 '}View your personalized meal plan${S.plus ? ' ›' : ''}</button></div>`;
   },
   water(k) {
     const d = peekDay(k), g = G().water, n = Math.min(12, Math.ceil(g / 250)), full = Math.floor(d.water / 250);
@@ -242,12 +242,12 @@ const CARD = {
     return `<div class="card"><div class="lbl">Nutrition score</div><div class="level">${scoreWord(s)}</div>
       <div class="score-ring">${ring((s || 0) / 100, scoreColor(s), 62, 6)}<b>${s ?? '–'}</b></div>
       <div class="hexes">${AWARDS.slice(0, 4).map((a) => `<div class="hex${S.awards.includes(a.id) ? ' on' : ''}">${S.awards.includes(a.id) ? a.ic : IC.lock}</div>`).join('')}</div>
-      <button class="linkrow" data-act="awards">🏅 View awards (${S.awards.length}/${AWARDS.length})</button></div>`;
+      <button class="linkrow" data-act="${S.plus ? 'awards' : 'plus'}">${S.plus ? `🏅 View awards (${S.awards.length}/${AWARDS.length})` : '🔒 Unlock awards'}</button></div>`;
   },
   fiber(k) {
     const t = totals(k), g = G().fiber, p = t.fib / g, lv = !peekDay(k).meals.length ? 'Daily level' : p >= 1 ? 'Great' : p >= .6 ? 'Good' : p >= .3 ? 'Low' : 'Very low';
     return `<div class="card"><div class="lbl">Fiber</div><div class="level${peekDay(k).meals.length ? '' : ' dim'}">${lv}</div><div class="stat2" style="margin-top:2px">${r0(t.fib)} / ${g} g</div>
-      <div class="mini-ring">${ring(p, '#34C759', 48, 5)}</div><button class="linkrow" data-act="fiber" data-k="${k}">View your fiber intake ›</button></div>`;
+      <div class="mini-ring">${ring(p, '#34C759', 48, 5)}</div><button class="linkrow" data-act="${S.plus ? 'fiber' : 'plus'}" data-k="${k}">${S.plus ? 'View your fiber intake ›' : '🔒 View your fiber intake'}</button></div>`;
   },
   weight() {
     const w = S.user.weight, gw = S.user.goalWeight, diff = w - gw;
@@ -286,10 +286,11 @@ function chalHTML() {
   const row = (c, done, goal, key) => { const fin = done >= goal, got = cl(key).includes(c.id);
     return `<div class="ch${got ? ' claimed' : fin ? ' done' : ''}"><div class="hx">${got ? '✓' : c.ic}</div><div style="flex:1;min-width:0"><b>${esc(c.n)}</b><small>${esc(c.d)}</small>
       <div class="prog"><div class="track"><i style="width:${done / goal * 100}%;background:${fin ? '#34C759' : '#FFCF33'}"></i><span>${done} / ${goal}</span></div></div></div>
-      ${fin && !got ? `<button class="claim" data-claim="${c.id}" data-key="${key}" data-coins="${c.coins}">+${c.coins}</button>` : `<span class="reward">${c.coins} <span class="coin">P</span></span>`}</div>`; };
+      ${got ? '<span class="reward" style="color:#34C759">✓</span>' : `<span class="reward"${fin ? ` data-claim="${c.id}" data-key="${key}" data-coins="${c.coins}"` : ''}>${c.coins} <span class="coin">P</span></span>`}</div>`; };
+  const ready = [...DAILY.map((c) => [c, ...c.t(ds), 'd' + k]), ...WEEKLY.map((c) => [c, ...c.t(wst), 'w' + ws])].find(([c, d0, g0, key]) => d0 >= g0 && !cl(key).includes(c.id));
   const dDone = DAILY.filter((c) => c.t(ds)[0] >= c.t(ds)[1]).length, wDone = WEEKLY.filter((c) => c.t(wst)[0] >= c.t(wst)[1]).length;
   const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0); const hl = Math.ceil((mid - now) / 36e5), dl = 7 - ((now.getDay() + 6) % 7);
-  return `<div class="top y"><h2>Challenges</h2><button class="coins" data-act="shop"><span class="coin">P</span>${num(S.coins)}</button></div>
+  return `${ready ? `<button class="claimbar" data-claim="${ready[0].id}" data-key="${ready[3]}" data-coins="${ready[0].coins}"><span class="hx">${ready[0].ic}</span><span><b>+${ready[0].coins} PugCoins</b><small>${esc(ready[0].d)}</small></span><span class="go">›</span></button>` : ''}<div class="top y"><h2>Challenges</h2><button class="coins" data-act="shop"><span class="coin">P</span>${num(S.coins)}</button></div>
     <div class="cards"><div class="card"><div class="sec"><span>Daily <span class="badge">${dDone}/${DAILY.length}</span></span><span>${hl}h left</span></div>${DAILY.map((c) => row(c, ...c.t(ds), 'd' + k)).join('')}</div>
     <div class="card"><div class="sec"><span>Weekly <span class="badge">${wDone}/${WEEKLY.length}</span></span><span>${dl}d left</span></div>${WEEKLY.map((c) => row(c, ...c.t(wst), 'w' + ws)).join('')}</div>
     <div class="card"><div class="sec"><span>Spend your coins</span></div><p style="margin:4px 0 0;color:var(--mute)">Dress up ${esc(S.pugName)} or buy streak freezes in the shop.</p><button class="btn" data-act="shop">Open the shop</button></div></div>`;
@@ -657,7 +658,7 @@ function openSearch(k, onPick) {
   let cur = [], q0 = '';
   const pickIt = (it, quick) => { f.remove(); if (onPick) onPick({ ...it }); else if (quick) addMeal({ name: it.name.split(',')[0], em: it.em, items: [{ ...it }] }, k); else resultSheet([it], k, { title: 'How much?' }); };
   const show = (groups) => { cur = groups.flatMap((g) => g[1]); let i = 0;
-    res.innerHTML = groups.map(([head, list, extra]) => `<div class="rec"><span>${head}</span>${extra || ''}</div>` + (list.length ? list.map((it) => row(it, i++)).join('') : `<p style="color:var(--mute);font-size:13px">${head === 'Recent' ? 'Foods you add show up here.' : head.startsWith('Packaged') ? 'Looking online…' : 'No foods found. Try another word.'}</p>`)).join('');
+    res.innerHTML = groups.map(([head, list, extra]) => `<div class="rec"><span>${head}</span>${extra || ''}</div>` + (list.length ? list.map((it) => row(it, i++)).join('') : (head === 'Foods' ? '<div class="skel"><i></i><i></i><i></i></div>' : '') + `<p style="color:var(--mute);font-size:13px">${head === 'Recent' ? 'Foods you add show up here.' : head.startsWith('Packaged') ? 'Looking online…' : 'No suggestions found'}</p>`)).join('');
     $$('[data-i]', res).forEach((r) => r.onclick = () => pickIt(cur[+r.dataset.i]));
     $$('[data-add]', res).forEach((b) => b.onclick = (e) => { e.stopPropagation(); pickIt(cur[+b.dataset.add], true); });
     const clr = $('[data-clr]', res); if (clr) clr.onclick = () => { S.recentFoods = []; save(); show([['Recent', []]]); }; };
@@ -684,7 +685,9 @@ async function openCam(k) {
   app.appendChild(f); const video = $('video', f);
   const close = () => { stopCam(); f.remove(); };
   $('.x', f).onclick = close;
-  $('[data-kb]', f).onclick = () => { close(); openDescribe(k); };
+  $('[data-kb]', f).onclick = (e) => { e.stopPropagation(); let m = $('.campop', f); if (m) { m.remove(); return; } m = document.createElement('div'); m.className = 'campop';
+    m.innerHTML = '<button data-cp="d">Describe <b>Aı</b></button><button data-cp="s">Search <b>🔍</b></button>'; f.appendChild(m);
+    $('[data-cp="d"]', m).onclick = () => { close(); openDescribe(k); }; $('[data-cp="s"]', m).onclick = () => { close(); openSearch(k); }; };
   $('[data-mine]', f).onclick = () => { close(); myMealsSheet(k); };
   $('input', f).onchange = (e) => { const file = e.target.files[0]; if (!file) return; const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), s = Math.min(1, 900 / Math.max(img.width, img.height)); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); readMeal(c, k, f); }; img.src = URL.createObjectURL(file); };
   $('.shutter', f).onclick = () => { if (!camStream) { $('input', f).click(); return; } const c = document.createElement('canvas'), s = Math.min(1, 900 / Math.max(video.videoWidth, video.videoHeight)); c.width = video.videoWidth * s; c.height = video.videoHeight * s; c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); readMeal(c, k, f); };

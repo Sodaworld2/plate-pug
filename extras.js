@@ -24,7 +24,7 @@ function openPaywall(after) {
 // a locked "Plus" card, like BitePal's blurred stats
 function lockCard(title, sub, fake) {
   return `<div class="card lockc"><div class="lbl">${title} <span style="margin-left:auto">🔒</span></div><div class="lock-blur">${fake || '<div class="fake"><i></i><i></i><i></i><i></i></div>'}</div>
-    <div class="lock-mid"><b>${title} <span class="plus">Plus</span></b><span>${sub}</span><button class="lock-btn" data-act="plus">🔒 Unlock now</button></div></div>`;
+    <div class="lock-mid"><b>${title} <span class="plusb">Plus</span></b><span>${sub}</span><button class="lock-btn" data-act="plus">🔒 Unlock now</button></div></div>`;
 }
 
 // ---------- the dark + menu (BitePal) ----------
