@@ -84,3 +84,16 @@ const AWARDS = [
   { id: 'weight', n: 'On the scale', d: 'Log weight 3 times', ic: '⚖️' },
   { id: 'diverse', n: 'Rainbow eater', d: '20 different foods', ic: '🌈' },
 ];
+// food exclusions (Settings → Food exclusions): words that leave a recipe out of the meal plan
+const EXCL = { meat: ['All meat', ['ham', 'chicken', 'beef', 'turkey', 'bacon', 'pork', 'sausage', 'steak', 'lamb', 'mince', 'salami', 'meatball', 'prosciutto', 'chorizo']],
+  animal: ['Animal products', ['ham', 'chicken', 'beef', 'turkey', 'bacon', 'pork', 'sausage', 'steak', 'lamb', 'mince', 'salami', 'salmon', 'tuna', 'cod', 'fish', 'shrimp', 'prawn', 'egg', 'milk', 'cheese', 'yogurt', 'yoghurt', 'butter', 'cream', 'feta', 'parmesan', 'mozzarella', 'honey', 'ricotta', 'goat']],
+  citrus: ['Citrus fruits', ['orange', 'lemon', 'lime', 'grapefruit', 'mandarin', 'clementine']], dairy: ['Dairy', ['milk', 'cheese', 'yogurt', 'yoghurt', 'butter', 'cream', 'feta', 'parmesan', 'mozzarella', 'ricotta', 'goat cheese']],
+  eggs: ['Eggs', ['egg']], fish: ['Fish', ['salmon', 'tuna', 'cod', 'fish', 'sardine', 'trout', 'mackerel']], gluten: ['Gluten', ['bread', 'tortilla', 'toast', 'pasta', 'wheat', 'flour', 'wrap', 'bagel', 'noodle', 'couscous', 'crostini', 'pita', 'bun', 'cracker', 'spaghetti', 'barley']],
+  nuts: ['Nuts', ['almond', 'walnut', 'peanut', 'cashew', 'pecan', 'hazelnut', 'pistachio', ' nut', 'nut butter']], red: ['Red meat', ['beef', 'pork', 'lamb', 'ham', 'bacon', 'sausage', 'steak', 'salami', 'mince', 'prosciutto', 'chorizo']],
+  seafood: ['Seafood', ['salmon', 'tuna', 'cod', 'fish', 'shrimp', 'prawn', 'crab', 'lobster', 'mussel', 'squid', 'sardine']], seeds: ['Seeds', ['chia', 'flax', 'sesame', 'sunflower', 'pumpkin seed', 'seed']],
+  shellfish: ['Shellfish', ['shrimp', 'prawn', 'crab', 'lobster', 'mussel', 'clam', 'oyster', 'scallop']], soy: ['Soy', ['tofu', 'soy', 'edamame', 'tempeh', 'miso']] };
+function recipeOK(r) {
+  if (!r.diets.includes(S.user.diet)) return false;
+  const txt = ` ${r.n} ${(r.ing || []).join(' ')} `.toLowerCase();
+  return !(S.user.exclude || []).some((x) => (EXCL[x] ? EXCL[x][1] : [x.toLowerCase()]).some((w) => txt.includes(w)));
+}

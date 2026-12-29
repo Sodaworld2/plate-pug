@@ -115,7 +115,7 @@ function mealPage(k, id, fresh) {
   $('[data-done]', pg).onclick = done;
   $('[data-back]', pg).onclick = () => fresh ? confirmSheet('Discard meal?', 'You’ll lose the whole meal including changes you’ve made.', 'Discard', () => { d.meals = d.meals.filter((x) => x.id !== id); save(); close(); toast('Meal discarded'); }, true) : close();
   const edit = () => { if (!m.items) { toast('This meal came from the meal plan, so it can’t be split into foods'); return; } resultSheet(m.items, k, { editId: id, slot: m.slot, name: m.name, at: m.at }); };
-  $('[data-edit]', pg).onclick = edit; $('[data-edit2]', pg).onclick = edit; $('[data-edit3]', pg).onclick = edit;
+  $('[data-edit]', pg).onclick = edit; $('[data-edit2]', pg).onclick = () => mealKcalSheet(k, id); $('[data-edit3]', pg).onclick = edit;
   $('[data-share]', pg).onclick = () => { const txt = `${S.pugName} says: "${mealComment(m)}" (${m.name}, ${num(t.kcal)} kcal, score ${s}) via Plate Pug`; if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { navigator.clipboard?.writeText(txt); toast('Copied to share'); } };
   $$('[data-act="plus"]', pg).forEach((b) => b.onclick = () => openPaywall(() => mealPage(k, id, fresh)));
   sfx('add');

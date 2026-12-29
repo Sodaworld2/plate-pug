@@ -193,7 +193,7 @@ function homeHTML() {
   return `<div class="hero"><div class="stars">${stars}</div><i class="cloud c1"></i><i class="cloud c2"></i><svg class="house" viewBox="0 0 60 50"><path d="M6 24 30 6l24 18v24H6z" fill="#fff"/><path d="M2 26 30 4l28 22" fill="none" stroke="#3E63DD" stroke-width="5" stroke-linejoin="round"/><rect x="24" y="30" width="12" height="18" rx="3" fill="#FFCF33"/></svg><h1>${esc(S.pugName)}</h1><div class="hearts">${[0, 1, 2, 3].map((i) => IC.heart(i < hearts())).join('')}</div>
     <button class="gear" data-go="settings" aria-label="settings">${IC.gear}</button>
     <div class="side"><button class="tile gift${g <= 0 ? ' ready' : ''}" data-act="gift"><div class="ic">🎁</div>${gl}</button><button class="tile freeze" data-act="puzzle"><div class="ic">${S.puzzle ? '🧩' : '❄️'}</div>${S.puzzle ? S.puzzle.days.length : 0} / 9</button></div>
-    <div class="pugwrap" data-act="pug">${pugSVG(pugMood(), S.hat)}</div>
+    <div class="pugwrap" data-act="pug">${pugSVG(pugMood(), S.wear)}</div>
     <div class="bar-row"><button class="chip-y" data-act="today">${IC.cal} Today</button><button class="flame" data-act="streak">🔥 ${streak()}</button><button class="chip-y" data-act="shop" aria-label="dress up">👕</button></div></div>
     <div class="cards">${cardsFor(today())}<button class="btn-ghost" data-act="order">⇅ Change order</button></div>`;
 }
@@ -265,7 +265,7 @@ const CARD = {
   },
 };
 function planFor(k) {
-  const diet = S.user.diet, ok = RECIPES.filter((r) => r.diets.includes(diet)), seed = [...k].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) + (S.planShuffle || 0);
+  const diet = S.user.diet, ok = RECIPES.filter((r) => recipeOK(r)), seed = [...k].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) + (S.planShuffle || 0);
   const pickOne = (slot, i) => { const l = ok.filter((r) => r.slot === slot); return l.length ? l[(seed + i * 7) % l.length] : null; };
   return [pickOne('breakfast', 0), pickOne('lunch', 1), pickOne('dinner', 2), pickOne('snack', 3), pickOne('snack', 5)].filter((r, i, a) => r && a.indexOf(r) === i);
 }
@@ -316,7 +316,7 @@ function statsHTML() {
     const pts = wts.map(([, v], i) => `${10 + i * (W - 20) / (wts.length - 1)},${H - 15 - (v - mn) / (mx - mn) * (H - 30)}`).join(' '), gy = H - 15 - (S.user.goalWeight - mn) / (mx - mn) * (H - 30);
     return `<svg class="chart" viewBox="0 0 ${W} ${H}"><line x1="0" x2="${W}" y1="${gy}" y2="${gy}" stroke="#34C759" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="#FF5A5F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${pts.split(' ').map((p) => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="4" fill="#FF5A5F"/>`).join('')}</svg><div class="legend"><span><i style="background:#FF5A5F"></i>weight</span><span><i style="background:#34C759"></i>goal ${wFmt(S.user.goalWeight)} ${wUnit()}</span></div>`; };
   return `<div class="top"><div><h2>Statistics</h2><div class="sub">${label}</div></div><div class="nav-arrows"><button data-act="sw-" aria-label="previous week">‹</button><button data-act="sw+" ${statWeek >= 0 ? 'disabled' : ''} aria-label="next week">›</button></div></div>
-  <div class="cards">
+  <div class="cards">${statTotalsHTML(ks)}
     <div class="card"><div class="lbl">Nutrition score</div>${barChart(scores.map((s) => s || 0), 70, '#34C759')}<div class="kv"><div>average<b>${logged.length ? r0(scores.filter((s) => s != null).reduce((a, b) => a + b, 0) / Math.max(1, scores.filter((s) => s != null).length)) : '–'}</b></div><div>best day<b>${Math.max(0, ...scores.map((s) => s || 0)) || '–'}</b></div><div>days logged<b>${logged.length}/7</b></div></div></div>
     <div class="card"><div class="lbl">Calories</div>${barChart(T.map((t) => t.kcal), g.kcal, '#FFB020')}<div class="kv"><div>daily average<b>${num(avg((t) => t.kcal))}</b></div><div>goal<b>${num(g.kcal)}</b></div><div>burned<b>${num(T.reduce((a, t) => a + t.burned, 0))}</b></div></div></div>
     <div class="card"><div class="lbl">Water</div>${barChart(ks.map((k) => peekDay(k).water), g.water, '#3B82F6')}</div>
@@ -338,7 +338,7 @@ function settingsHTML() {
   const tog = (ic, l, on, act) => `<button class="row" data-act="${act}"><span class="ri">${ic}</span>${esc(l)}<span class="toggle${on ? ' on' : ''}"></span></button>`;
   const sec = (title, inner) => `<div class="set"><h4>${title}</h4>${inner}</div>`;
   return `<div class="top"><button class="back" data-go="home" aria-label="back">‹</button><h2 style="font-size:18px;flex:1;text-align:center;margin-right:26px">Settings</h2></div>
-  <div class="promo"><div style="width:84px;flex:none">${pugSVG('happy', S.hat)}</div><div><b>Dress up ${esc(S.pugName)}</b><p style="margin:4px 0 8px;color:#5c4a00;font-size:13px">Spend coins from challenges on hats and more</p><button class="btn" style="margin:0;padding:9px 16px;width:auto;display:inline-block" data-act="shop">Open shop</button></div></div>
+  <div class="promo"><div style="width:84px;flex:none">${pugSVG('happy', S.wear)}</div><div><b>Dress up ${esc(S.pugName)}</b><p style="margin:4px 0 8px;color:#5c4a00;font-size:13px">Spend coins from challenges on hats and more</p><button class="btn" style="margin:0;padding:9px 16px;width:auto;display:inline-block" data-act="shop">Open shop</button></div></div>
   ${sec('Goals', `${row('🔥', 'Calories', `${num(g.kcal)} kcal`, 'g-kcal')}${row('🥑', 'Macros', `${g.carbs}/${g.fat}/${g.protein} g`, 'g-macros')}${row('🌙', 'Fasting', `${S.fast.goal}:${24 - S.fast.goal}`, 'g-fast')}
     ${row('💧', 'Water', `${mlFmt(g.water)} ${mlUnit()}`, 'g-water')}${row('⚖️', 'Weight', `${wFmt(u.goalWeight)} ${wUnit()}`, 'g-weight')}${row('👟', 'Steps', num(g.steps), 'g-steps')}${row('💜', 'Burned calories', `${num(g.burn)} kcal`, 'g-burn')}
     ${tog('➕', 'Add burned calories to my daily calories', S.settings.addBurn, 't-addburn')}${row('🌾', 'Fiber', `${g.fiber} g`, 'g-fiber')}${row('🍬', 'Added sugar under', `${g.sugar ?? 50} g`, 'g-sugar')}${row('🧈', 'Saturated fat under', `${g.satFat ?? 20} g`, 'g-satfat')}${row('🧂', 'Sodium under', `${num(g.sodium ?? 2300)} mg`, 'g-sodium')}
@@ -461,7 +461,7 @@ function workoutsSheet(k) {
   });
 }
 function planSheet(k) {
-  const ok = RECIPES.filter((r) => r.diets.includes(S.user.diet)), today5 = planFor(k), sum = today5.reduce((a, r) => a + r.kcal, 0);
+  const ok = RECIPES.filter((r) => recipeOK(r)), today5 = planFor(k), sum = today5.reduce((a, r) => a + r.kcal, 0);
   sheet(`<h3>Your meal plan</h3><p>${DIETS[S.user.diet][0]} • today's plan is ${num(sum)} of your ${num(G().kcal)} kcal</p>
     ${['breakfast', 'lunch', 'dinner', 'snack'].map((sl) => `<div class="sec" style="margin-top:14px;text-transform:capitalize">${sl}</div><div class="meal-list">${ok.filter((r) => r.slot === sl).map((r) => `<button class="mi" data-r="${esc(r.n)}"><div class="th"><img src="${r.pic}" alt=""></div><div><b>${esc(r.n)}</b><small>${r.kcal} kcal • ${r.min} min • ${r.p} g protein</small></div>${today5.includes(r) ? '<span style="margin-left:auto;color:var(--green);font-weight:700">today</span>' : ''}</button>`).join('')}</div>`).join('')}
     <button class="btn light" data-shuffle>🔀 New plan for today</button>`, (sh) => {

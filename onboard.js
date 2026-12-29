@@ -83,6 +83,7 @@ function onboarding(redo = false) {
     if (kid() && (u.diet === 'keto' || u.diet === 'lowcarb')) u.diet = 'balanced';
     if (o.restrict.includes('vegan') || o.restrict.includes('vegetarian')) u.diet = 'veggie';
     else if (o.goal === 'muscle') u.diet = 'protein';
+    u.exclude = [...new Set([...(u.exclude || []), ...o.restrict.filter((x) => ['dairy', 'gluten', 'nuts'].includes(x)), ...(o.restrict.includes('vegan') ? ['animal'] : o.restrict.includes('vegetarian') ? ['meat', 'fish', 'seafood'] : [])])];
     if (o.goal === 'keep' || kid() || o.goal === 'healthy' || o.goal === 'muscle') u.goalWeight = u.weight;
     if (o.fast) S.fast.goal = +o.fast;
     S.settings.burnMode ||= 'smart'; S.settings.addBurn = true;
