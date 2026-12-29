@@ -45,17 +45,36 @@ const day = (k = today()) => (S.days[k] ||= { meals: [], water: 0, steps: 0, wor
 const peekDay = (k) => S.days[k] || { meals: [], water: 0, steps: 0, workouts: [] };
 
 // ---------- goals ----------
+// 2026-12-29 (user: "work out calories the official way, research it"): calories = National Academies 2023 Estimated Energy
+// Requirement equations (EER in data.js). Macros stay inside the Acceptable Macronutrient Distribution Ranges (carbs 45-65%;
+// fat 25-35% ages 4-18, 20-35% adults; protein 10-30% ages 4-18, 10-35% adults), with at least the protein RDA
+// (0.95 g/kg ages 4-13, 0.85 g/kg 14-18, 0.8 g/kg adults). Fiber 14 g per 1,000 kcal; added sugar + saturated fat under 10%
+// of calories (Dietary Guidelines; FDA label values are the same at 2,000 kcal); sodium limit by age; water = National Academies
+// adequate intake from drinks. Under 18: never a calorie cut, and no keto / low carb.
+const isKid = (u = S.user) => u.age < 18;
+const ACT_I = { low: 0, light: 1, moderate: 2, very: 3 };
+function eer(u = S.user) {
+  const male = u.sex === 'male', grp = u.age < 19 ? (male ? 'boy' : 'girl') : male ? 'man' : 'woman', [c, a, h, w] = EER[grp][ACT_I[u.activity] ?? 1];
+  return c + a * u.age + h * u.height + w * u.weight + GROW(male, u.age);
+}
 function calcGoals(u = S.user) {
-  const bmr = 10 * u.weight + 6.25 * u.height - 5 * u.age + (u.sex === 'male' ? 5 : -161);
-  let kcal = bmr * ACTIVITY[u.activity][1];
-  const kid = u.age < 18;                                            // growing bodies: never a calorie cut, just healthy amounts
-  if (!kid) { if (u.goalWeight < u.weight - .5) kcal -= 500; else if (u.goalWeight > u.weight + .5) kcal += 300; }
-  kcal = Math.max(u.sex === 'male' ? 1500 : 1200, Math.round(kcal / 10) * 10);
-  const [, cp, fp, pp] = DIETS[u.diet];
-  return { kcal, carbs: r0(kcal * cp / 4), fat: r0(kcal * fp / 9), protein: r0(kcal * pp / 4), water: Math.max(1500, Math.round(u.weight * 35 / 250) * 250),
-    fiber: Math.max(20, r0(kcal / 1000 * 14)), steps: 8500, burn: 500 };
+  const kid = isKid(u), male = u.sex === 'male', need = eer(u);
+  let kcal = need, change = 0;
+  if (!kid) { if (u.goalWeight < u.weight - .5) change = -500; else if (u.goalWeight > u.weight + .5) change = 300; }   // ~0.5 kg a week down / slow gain
+  kcal = Math.max(kid ? 0 : male ? 1500 : 1200, need + change);
+  kcal = Math.round(kcal / 10) * 10;
+  let diet = u.diet; if (kid && (diet === 'keto' || diet === 'lowcarb')) diet = 'balanced';
+  let [, cp, fp, pp] = DIETS[diet];
+  if (kid) pp = Math.min(pp, .15);   // growing bodies: plenty of protein at 15% (always at least the RDA, below)
+  if (diet !== 'keto' && diet !== 'lowcarb') { const [f0, f1] = kid ? [.25, .35] : [.20, .35], [p0, p1] = kid ? [.10, .30] : [.10, .35]; fp = clamp(fp, f0, f1); pp = clamp(pp, p0, p1); cp = 1 - fp - pp; }
+  const rda = (u.age < 14 ? .95 : u.age < 19 ? .85 : .8) * u.weight;     // protein RDA in grams
+  let protein = Math.max(r0(kcal * pp / 4), r0(rda)), fat = r0(kcal * fp / 9), carbs = Math.max(0, r0((kcal - protein * 4 - fat * 9) / 4));
+  const water = u.age < 9 ? 1200 : u.age < 14 ? (male ? 2400 : 2100) : u.age < 19 ? (male ? 3300 : 2300) : male ? 3000 : 2200;
+  const sodium = u.age < 9 ? 1500 : u.age < 14 ? 1800 : 2300;
+  return { kcal, need: r0(need), change, carbs, fat, protein, fiber: r0(kcal / 1000 * 14), sugar: r0(kcal * .10 / 4), satFat: r0(kcal * .10 / 9), sodium, water, steps: kid ? 12000 : 8500, burn: kid ? 300 : 500, diet };
 }
 S.goals ||= calcGoals();
+if (S.onboarded && S.goals.need == null) { const keep = { steps: S.goals.steps, burn: S.goals.burn }; S.goals = { ...calcGoals(), ...keep }; }
 const G = () => S.goals;
 
 // ---------- units ----------
@@ -317,8 +336,8 @@ function settingsHTML() {
   return `<div class="top"><button class="back" data-go="home" aria-label="back">‹</button><h2 style="font-size:18px;flex:1;text-align:center;margin-right:26px">Settings</h2></div>
   <div class="promo"><div style="width:84px;flex:none">${pugSVG('happy', S.hat)}</div><div><b>Dress up ${esc(S.pugName)}</b><p style="margin:4px 0 8px;color:#5c4a00;font-size:13px">Spend coins from challenges on hats and more</p><button class="btn" style="margin:0;padding:9px 16px;width:auto;display:inline-block" data-act="shop">Open shop</button></div></div>
   <div class="set"><h4>Goals</h4>${row('🔥', 'Calories', `${num(g.kcal)} kcal`, 'g-kcal')}${row('🥑', 'Macros', `${g.carbs}/${g.fat}/${g.protein} g`, 'g-macros')}${row('🌙', 'Fasting', `${S.fast.goal}:${24 - S.fast.goal}`, 'g-fast')}
-    ${row('💧', 'Water', `${mlFmt(g.water)} ${mlUnit()}`, 'g-water')}${row('⚖️', 'Weight goal', `${wFmt(u.goalWeight)} ${wUnit()}`, 'g-weight')}${row('👟', 'Steps', num(g.steps), 'g-steps')}${row('💜', 'Burned calories', `${num(g.burn)} kcal`, 'g-burn')}${row('🌾', 'Fiber', `${g.fiber} g`, 'g-fiber')}
-    ${tog('➕', 'Add burned calories to my goal', S.settings.addBurn, 't-addburn')}${row('🔄', 'Recalculate plan', '', 'recalc', 'nochev')}</div>
+    ${row('💧', 'Water', `${mlFmt(g.water)} ${mlUnit()}`, 'g-water')}${row('⚖️', 'Weight goal', `${wFmt(u.goalWeight)} ${wUnit()}`, 'g-weight')}${row('👟', 'Steps', num(g.steps), 'g-steps')}${row('💜', 'Burned calories', `${num(g.burn)} kcal`, 'g-burn')}${row('🌾', 'Fiber', `${g.fiber} g`, 'g-fiber')}${row('🍬', 'Added sugar under', `${g.sugar ?? 50} g`, 'g-sugar')}${row('🧈', 'Saturated fat under', `${g.satFat ?? 20} g`, 'g-satfat')}${row('🧂', 'Sodium under', `${num(g.sodium ?? 2300)} mg`, 'g-sodium')}
+    ${tog('➕', 'Add burned calories to my goal', S.settings.addBurn, 't-addburn')}${row('🔄', 'Recalculate plan', '', 'recalc', 'nochev')}${row('📖', 'How my plan is worked out', '', 'howplan')}</div>
   <div class="set"><h4>About you</h4>${row('🧑', 'Your name', u.name || 'add', 'u-name')}${row('🎂', 'Age', u.age, 'u-age')}${row('⚧', 'Sex', u.sex === 'male' ? 'Male' : 'Female', 'u-sex')}${row('📏', 'Height', imp() ? `${Math.floor(u.height / 30.48)}'${r0(u.height % 30.48 / 2.54)}"` : `${u.height} cm`, 'u-height')}
     ${row('⚡', 'Activity level', ACTIVITY[u.activity][0], 'u-act')}${row('🥗', 'Diet', DIETS[u.diet][0], 'u-diet')}</div>
   <div class="set"><h4>App</h4>${tog('🎵', 'Sound effects', S.settings.sound, 't-sound')}${row('🧩', 'Home layout', '', 'order')}${row('📐', 'Measurement system', imp() ? 'Imperial' : 'Metric', 'units')}${row('🐶', "Pug's name", S.pugName, 'pugname')}</div>
@@ -381,6 +400,10 @@ function act(a, el) {
     case 'g-steps': setG('steps', 'Daily steps', 'steps'); break;
     case 'g-burn': setG('burn', 'Calories to burn a day', 'kcal'); break;
     case 'g-fiber': setG('fiber', 'Daily fiber', 'g'); break;
+    case 'g-sugar': setG('sugar', 'Added sugar limit', 'g a day'); break;
+    case 'g-satfat': setG('satFat', 'Saturated fat limit', 'g a day'); break;
+    case 'g-sodium': setG('sodium', 'Sodium limit', 'mg a day'); break;
+    case 'howplan': sheet(`<h3>Your plan</h3>${planHTML(calcGoals(), u)}${sourcesHTML()}<button class="btn" data-use>Use these numbers</button>`, (sh) => { $('[data-use]', sh).onclick = () => { const keep = { steps: g.steps, burn: g.burn }; S.goals = { ...calcGoals(), ...keep }; save(); closeSheet(); render(); toast('Plan updated'); }; }); break;
     case 't-addburn': S.settings.addBurn = !S.settings.addBurn; save(); render(); break;
     case 't-sound': S.settings.sound = !S.settings.sound; save(); render(); sfx(); break;
     case 'recalc': confirmSheet('Recalculate your plan?', 'Your calorie, macro, water and fiber goals are worked out again from your details.', 'Recalculate', () => { const st = g.steps, b = g.burn; S.goals = { ...calcGoals(), steps: st, burn: b }; save(); render(); toast('Plan updated'); }); break;
@@ -388,14 +411,14 @@ function act(a, el) {
     case 'u-age': askNumber('Age', u.age, 'years', (v) => { u.age = clamp(r0(v), 8, 100); save(); render(); }); break;
     case 'u-sex': pick('Sex', [['female', 'Female'], ['male', 'Male']], u.sex, (v) => { u.sex = v; save(); render(); }); break;
     case 'u-height': askNumber('Height', imp() ? r1(u.height / 2.54) : u.height, imp() ? 'inches' : 'cm', (v) => { u.height = r0(imp() ? v * 2.54 : v); save(); render(); }); break;
-    case 'u-act': pick('Activity level', Object.entries(ACTIVITY).map(([k2, v]) => [k2, v[0]]), u.activity, (v) => { u.activity = v; save(); render(); toast('Tap "Recalculate plan" to update your goals'); }); break;
-    case 'u-diet': pick('Diet', Object.entries(DIETS).map(([k2, v]) => [k2, v[0]]), u.diet, (v) => { u.diet = v; const [, cp, fp, pp] = DIETS[v]; Object.assign(g, { carbs: r0(g.kcal * cp / 4), fat: r0(g.kcal * fp / 9), protein: r0(g.kcal * pp / 4) }); save(); render(); toast('Macros + meal plan updated'); }); break;
+    case 'u-act': pick('Activity level', Object.entries(ACTIVITY).map(([k2, v]) => [k2, `${v[0]} · ${v[1]}`]), u.activity, (v) => { u.activity = v; save(); render(); toast('Tap "Recalculate plan" to update your goals'); }); break;
+    case 'u-diet': pick('Diet', Object.entries(DIETS).filter(([k2]) => !isKid() || (k2 !== 'keto' && k2 !== 'lowcarb')).map(([k2, v]) => [k2, v[0]]), u.diet, (v) => { u.diet = v; const n = calcGoals(); Object.assign(g, { carbs: n.carbs, fat: n.fat, protein: n.protein }); save(); render(); toast('Macros + meal plan updated'); }); break;
     case 'units': pick('Measurement system', [['metric', 'Metric · kg, cm, ml'], ['imperial', 'Imperial · lb, in, oz']], S.settings.units, (v) => { S.settings.units = v; save(); render(); }); break;
     case 'pugname': askText("Your pug's name", S.pugName, (v) => { S.pugName = v; save(); render(); }); break;
     case 'export': { const b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a2 = document.createElement('a'); a2.href = URL.createObjectURL(b); a2.download = `plate-pug-${today()}.json`; a2.click(); toast('Exported'); break; }
     case 'import': $('#importfile').click(); break;
     case 'privacy': sheet('<h3>Privacy</h3><p>Everything you log stays on this phone. Photos are read by a small AI that runs on the phone itself, so nothing is uploaded. Barcode lookups ask Open Food Facts for that one product number.</p>'); break;
-    case 'sources': sheet('<h3>Food data</h3><p>Foods and nutrients: USDA FoodData Central (public domain). Packaged foods by barcode: Open Food Facts (open database). Calorie goals use the Mifflin-St Jeor formula. Under 18s never get a calorie cut.</p>'); break;
+    case 'sources': sheet(`<h3>Food data</h3><p>Foods and nutrients: USDA FoodData Central (public domain). Packaged foods: Open Food Facts (open database).</p>${sourcesHTML()}`); break;
     case 'wipe': confirmSheet('Delete all your data?', 'Every meal, weight, coin and setting is removed from this phone. This cannot be undone.', 'Delete everything', () => { localStorage.removeItem(KEY); location.reload(); }, true); break;
   }
 }
@@ -689,32 +712,65 @@ async function readMeal(canvas, k, f) {
 }
 
 // ---------- onboarding ----------
+// 2026-12-29: big sliders for age / height / weight (with "I don't know" = typical for your age), activity with examples,
+// then "how many calories you need": the official equation's answer, macros, limits, and where every number comes from.
+function sourcesHTML() {
+  return `<p style="font-size:13px;color:var(--mute)">Calories: <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html" target="_blank">National Academies 2023 energy equations</a> (age, sex, height, weight, activity).
+    Macros: the <a href="https://nap.nationalacademies.org/read/10490/chapter/13" target="_blank">Acceptable Macronutrient Distribution Ranges</a>, with at least the protein RDA for your weight.
+    Fiber, sugar, saturated fat, sodium: <a href="https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels" target="_blank">FDA Daily Values</a> and the Dietary Guidelines, scaled to your calories.
+    These are estimates for healthy people, not medical advice. A doctor or dietitian can set exact numbers.</p>`;
+}
+function planHTML(g, u) {
+  const pct = (x, k) => r0(x * k / g.kcal * 100);
+  return `<div class="card" style="margin-top:6px;text-align:left"><div class="lbl">Your body uses about</div><div class="big" data-count="${g.need}">${num(g.need)} <small>kcal a day</small></div>
+    ${g.change ? `<p style="margin:2px 0 6px;color:var(--mute)">${g.change < 0 ? `minus 500 to lose about 0.5 ${wUnit() === 'kg' ? 'kg' : 'lb'} a week` : 'plus 300 to gain slowly'} → your goal is <b style="color:var(--ink)">${num(g.kcal)} kcal</b></p>` : `<p style="margin:2px 0 6px;color:var(--mute)">${isKid(u) ? 'You are growing, so your goal is all of it' : 'Your goal keeps your weight steady'}</p>`}
+    <div class="sumrow" style="margin:8px 0 0"><div><b>${g.carbs}g</b>carbs ${pct(g.carbs, 4)}%</div><div><b>${g.fat}g</b>fat ${pct(g.fat, 9)}%</div><div><b>${g.protein}g</b>protein ${pct(g.protein, 4)}%</div><div><b>${g.fiber}g</b>fiber</div></div>
+    <div class="kv" style="margin-top:8px"><div>added sugar<b>&lt; ${g.sugar} g</b></div><div>sat. fat<b>&lt; ${g.satFat} g</b></div><div>sodium<b>&lt; ${num(g.sodium)} mg</b></div></div>
+    <p style="margin:10px 0 0;color:var(--mute)">Water: ${mlFmt(g.water)} ${mlUnit()} a day from drinks.</p></div>`;
+}
+function slider(key, val, min, max, step, show) {
+  return `<div class="dial"><button class="dial-b" data-d="-${step}" aria-label="less">−</button><div class="dial-v" data-show>${show(val)}</div><button class="dial-b" data-d="${step}" aria-label="more">+</button></div>
+    <input class="range" type="range" data-r="${key}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${key}">`;
+}
 function onboarding() {
   const u = S.user; let step = 0; const ob = document.createElement('div'); ob.className = 'ob'; app.appendChild(ob);
+  const typical = () => { const t = TYPICAL[u.sex === 'male' ? 'male' : 'female'][clamp(u.age, 8, 19)]; return t; };
+  const ftin = (cm) => { const i = Math.round(cm / 2.54); return `${Math.floor(i / 12)}′ ${i % 12}″`; };
   const steps = [
     () => `<div class="pugwrap">${pugSVG('happy')}</div><h2>Hi! I'm your food buddy</h2><p>Log what you eat and I stay happy. What should you call me?</p><input class="field" data-f="pug" value="${esc(S.pugName)}" maxlength="16">`,
     () => `<h2>What's your name?</h2><p>So ${esc(S.pugName)} can cheer you on.</p><input class="field" data-f="name" value="${esc(u.name)}" maxlength="20" placeholder="your name">`,
-    () => `<h2>About you</h2><p>This works out how much energy your body needs.</p><div class="grid2"><button class="opt${u.sex === 'female' ? ' on' : ''}" data-sex="female">Female</button><button class="opt${u.sex === 'male' ? ' on' : ''}" data-sex="male">Male</button></div><label style="display:block;margin-top:14px;font-weight:600">Age<input class="field" data-f="age" type="number" inputmode="numeric" value="${u.age}"></label>`,
-    () => `<h2>Height and weight</h2><div class="grid2" style="margin-bottom:6px"><button class="opt${!imp() ? ' on' : ''}" data-u="metric">kg · cm</button><button class="opt${imp() ? ' on' : ''}" data-u="imperial">lb · in</button></div>
-      <label style="display:block;font-weight:600">Height (${imp() ? 'inches' : 'cm'})<input class="field" data-f="height" type="number" inputmode="decimal" value="${imp() ? r1(u.height / 2.54) : u.height}"></label>
-      <label style="display:block;margin-top:10px;font-weight:600">Weight (${wUnit()})<input class="field" data-f="weight" type="number" inputmode="decimal" value="${wFmt(u.weight)}"></label>`,
-    () => u.age < 18 ? `<h2>Growing strong 💪</h2><p>You're still growing, so ${esc(S.pugName)} won't give you a calorie cut. We'll focus on eating well, water and moving.</p>`
-      : `<h2>Your goal weight</h2><p>Same as now = keep it steady.</p><input class="field" data-f="goal" type="number" inputmode="decimal" value="${wFmt(u.goalWeight)}"><p style="margin-top:8px">${wUnit()}</p>`,
-    () => `<h2>How active are you?</h2><div class="opts">${Object.entries(ACTIVITY).map(([k, v]) => `<button class="opt${u.activity === k ? ' on' : ''}" data-act2="${k}">${v[0]}</button>`).join('')}</div>`,
-    () => `<h2>How do you like to eat?</h2><div class="opts">${Object.entries(DIETS).map(([k, v]) => `<button class="opt${u.diet === k ? ' on' : ''}" data-diet="${k}">${v[0]}</button>`).join('')}</div>`,
-    () => { const g = calcGoals(); return `<div class="pugwrap">${pugSVG('yum')}</div><h2>Your plan is ready!</h2><div class="card" style="margin-top:6px"><div class="sumrow" style="margin:0"><div><b>${num(g.kcal)}</b>kcal</div><div><b>${g.carbs}g</b>carbs</div><div><b>${g.fat}g</b>fat</div><div><b>${g.protein}g</b>protein</div></div><p style="margin:10px 0 0;color:var(--mute)">plus ${mlFmt(g.water)} ${mlUnit()} of water and ${g.fiber} g of fiber a day. Change any of it in settings.</p></div>`; },
+    () => `<h2>Are you a boy or a girl?</h2><p>Bodies use energy a bit differently, so the calorie formula needs this.</p><div class="opts"><button class="opt${u.sex === 'female' ? ' on' : ''}" data-sex="female">👧 Girl / woman</button><button class="opt${u.sex === 'male' ? ' on' : ''}" data-sex="male">👦 Boy / man</button></div>`,
+    () => `<h2>How old are you?</h2><p>Your age changes how much energy you need.</p>${slider('age', u.age, 8, 90, 1, (v) => `${v} <small>years</small>`)}`,
+    () => `<h2>How tall are you?</h2><div class="grid2" style="margin-bottom:6px"><button class="opt${!imp() ? ' on' : ''}" data-u="metric">cm · kg</button><button class="opt${imp() ? ' on' : ''}" data-u="imperial">ft · lb</button></div>
+      ${slider('height', u.height, 100, 220, 1, (v) => imp() ? ftin(v) : `${v} <small>cm</small>`)}<p style="margin-top:10px">Tip: stand against a wall without shoes, put a book flat on your head, mark it, and measure to the floor.</p>
+      <button class="linkrow" data-typ="height">I don't know · use typical for my age</button>`,
+    () => `<h2>How much do you weigh?</h2>${slider('weight', u.weight, 20, 200, .5, (v) => `${wFmt(v)} <small>${wUnit()}</small>`)}<p style="margin-top:10px">Tip: step on a scale in the morning, before breakfast, without shoes. ${isKid() ? 'Ask a grown-up to help.' : ''}</p>
+      <button class="linkrow" data-typ="weight">I don't know · use typical for my age</button>`,
+    () => isKid() ? `<div class="pugwrap">${pugSVG('happy')}</div><h2>Growing strong 💪</h2><p>You're still growing, so ${esc(S.pugName)} will never give you a calorie cut. Your plan is about eating well, drinking water and moving. Weight goals are something to talk about with a doctor and your family.</p>`
+      : `<h2>Your goal weight</h2><p>Same as now = keep it steady.</p>${slider('goal', u.goalWeight, 30, 200, .5, (v) => `${wFmt(v)} <small>${wUnit()}</small>`)}`,
+    () => `<h2>How active are you?</h2><div class="opts">${Object.entries(ACTIVITY).map(([k, v]) => `<button class="opt${u.activity === k ? ' on' : ''}" data-act2="${k}">${v[0]}<small style="display:block;font-weight:500;color:var(--mute);margin-top:2px">${v[1]}</small></button>`).join('')}</div>`,
+    () => `<h2>How do you like to eat?</h2><div class="opts">${Object.entries(DIETS).filter(([k]) => !isKid() || (k !== 'keto' && k !== 'lowcarb')).map(([k, v]) => `<button class="opt${u.diet === k ? ' on' : ''}" data-diet="${k}">${v[0]}</button>`).join('')}</div>${isKid() ? '<p style="margin-top:10px">Keto and low carb are hidden: growing bodies need carbs for energy.</p>' : ''}`,
+    () => `<div class="pugwrap" style="width:120px">${pugSVG('yum')}</div><h2>How many calories you need</h2>${planHTML(calcGoals(), u)}<button class="linkrow" data-src>How we worked this out ›</button>`,
   ];
-  const read = () => { $$('[data-f]', ob).forEach((i) => { const v = i.value.trim(), n = parseFloat(v);
-    if (i.dataset.f === 'pug' && v) S.pugName = v; if (i.dataset.f === 'name') u.name = v; if (i.dataset.f === 'age' && n) u.age = clamp(r0(n), 8, 100);
-    if (i.dataset.f === 'height' && n) u.height = r0(imp() ? n * 2.54 : n); if (i.dataset.f === 'weight' && n) { u.weight = r1(wIn(n)); if (step === 3) u.goalWeight = u.weight; } if (i.dataset.f === 'goal' && n) u.goalWeight = r1(wIn(n)); }); };
+  const read = () => $$('[data-f]', ob).forEach((i) => { const v = i.value.trim(); if (i.dataset.f === 'pug' && v) S.pugName = v; if (i.dataset.f === 'name') u.name = v; });
   const draw = () => {
     ob.innerHTML = `<div class="stepdots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>${step ? '<button class="back" data-b style="align-self:flex-start">‹</button>' : ''}${steps[step]()}<div class="spacer"></div><button class="btn" data-n>${step === steps.length - 1 ? "Let's go!" : 'Continue'}</button>`;
-    $$('[data-sex]', ob).forEach((b) => b.onclick = () => { read(); u.sex = b.dataset.sex; draw(); });
-    $$('[data-u]', ob).forEach((b) => b.onclick = () => { read(); S.settings.units = b.dataset.u; draw(); });
+    $$('[data-sex]', ob).forEach((b) => b.onclick = () => { u.sex = b.dataset.sex; draw(); });
+    $$('[data-u]', ob).forEach((b) => b.onclick = () => { S.settings.units = b.dataset.u; draw(); });
     $$('[data-act2]', ob).forEach((b) => b.onclick = () => { u.activity = b.dataset.act2; draw(); });
     $$('[data-diet]', ob).forEach((b) => b.onclick = () => { u.diet = b.dataset.diet; draw(); });
+    const r = $('[data-r]', ob); if (r) {
+      const key = r.dataset.r, set = (v) => { v = clamp(+v, +r.min, +r.max); if (key === 'age') { u.age = r0(v); } else if (key === 'height') u.height = r0(v); else if (key === 'weight') { u.weight = r1(v); u.goalWeight = u.weight; } else u.goalWeight = r1(v);
+        r.value = v; $('[data-show]', ob).innerHTML = steps[step]().match(/data-show>([\s\S]*?)<\/div>/)[1]; };
+      r.oninput = () => set(r.value);
+      $$('[data-d]', ob).forEach((b) => b.onclick = () => { set(+r.value + +b.dataset.d); sfx(); });
+    }
+    const typ = $('[data-typ]', ob); if (typ) typ.onclick = () => { const [h, w] = typical(); if (typ.dataset.typ === 'height') u.height = h; else { u.weight = w; u.goalWeight = w; } draw(); toast('Using a typical value for your age. You can change it later in settings.'); };
+    const src = $('[data-src]', ob); if (src) src.onclick = () => sheet(`<h3>How we worked this out</h3>${sourcesHTML()}`);
+    const cnt = $('[data-count]', ob); if (cnt) { const end = +cnt.dataset.count, t0 = performance.now(); const tick = (t) => { const p = Math.min(1, (t - t0) / 900); cnt.firstChild.textContent = num(end * (1 - Math.pow(1 - p, 3))) + ' '; if (p < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
     const bk = $('[data-b]', ob); if (bk) bk.onclick = () => { read(); step--; draw(); };
     $('[data-n]', ob).onclick = () => { read(); sfx(); if (step < steps.length - 1) { step++; draw(); return; }
+      if (isKid() && (u.diet === 'keto' || u.diet === 'lowcarb')) u.diet = 'balanced';
       S.goals = calcGoals(); S.onboarded = true; S.start = today(); S.weights = [[today(), u.weight]]; S.coins = 50; save(); ob.remove(); render(); confetti(); toast(`Welcome! ${S.pugName} gave you 50 coins`); };
   };
   draw();

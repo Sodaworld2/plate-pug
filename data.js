@@ -2,7 +2,23 @@
 // Recipe macros are per serving: kcal, carbs (c), fat (f), protein (p), fiber (fib), sugar (sug) in grams.
 const DIETS = { balanced: ['Balanced', .50, .30, .20], protein: ['High protein', .40, .30, .30], lowcarb: ['Low carb', .25, .45, .30],
   keto: ['Keto', .06, .70, .24], veggie: ['Vegetarian', .55, .27, .18] };   // [name, carbs %, fat %, protein %] of calories
-const ACTIVITY = { low: ['Not very active', 1.2], light: ['Lightly active', 1.375], moderate: ['Moderately active', 1.55], very: ['Very active', 1.725] };
+// activity levels = the 4 physical activity categories of the 2023 National Academies energy equations
+const ACTIVITY = { low: ['Inactive', 'mostly sitting: school or desk, little exercise'], light: ['Low active', 'about 30 to 60 min of walking or play a day'],
+  moderate: ['Active', 'about 1 to 2 hours of activity or sport a day'], very: ['Very active', 'hard training or a very physical job most days'] };
+// Estimated Energy Requirement (kcal/day), National Academies 2023 (as published by Health Canada). h = height cm, w = weight kg.
+// [constant, age, height, weight] for inactive / low active / active / very active.
+const EER = {
+  boy: [[-447.51, 3.68, 13.01, 13.15], [19.12, 3.68, 8.62, 20.28], [-388.19, 3.68, 12.66, 20.46], [-671.75, 3.68, 15.38, 23.25]],
+  girl: [[55.59, -22.25, 8.43, 17.07], [-297.54, -22.25, 12.77, 14.73], [-189.55, -22.25, 11.74, 18.34], [-709.59, -22.25, 18.22, 14.25]],
+  man: [[753.07, -10.83, 6.50, 14.10], [581.47, -10.83, 8.30, 14.94], [1004.82, -10.83, 6.52, 15.91], [-517.88, -10.83, 15.61, 19.11]],
+  woman: [[584.90, -7.01, 5.72, 11.71], [575.77, -7.01, 6.60, 12.14], [710.25, -7.01, 6.54, 12.34], [511.83, -7.01, 9.07, 12.56]],
+};
+// energy for growing (kcal/day added for children), by sex + age band
+const GROW = (male, age) => age >= 19 ? 0 : age < 4 ? (male ? 20 : 15) : age < 9 ? 15 : age < 14 ? (male ? 25 : 30) : 20;
+// typical (CDC 50th percentile, approximate) height cm + weight kg by age, for people who don't know theirs
+const TYPICAL = { male: { 8: [128, 25.6], 9: [133, 28.6], 10: [138, 32], 11: [143, 35.6], 12: [149, 40], 13: [156, 45], 14: [164, 50.8], 15: [170, 56], 16: [173, 60.8], 17: [175, 64.6], 18: [176, 67], 19: [176, 72] },
+  female: { 8: [127, 25.6], 9: [133, 28.5], 10: [138, 32.5], 11: [144, 37], 12: [151, 41.5], 13: [157, 45.8], 14: [160, 49.4], 15: [162, 52], 16: [162, 53.5], 17: [163, 54.4], 18: [163, 56], 19: [162, 62] } };
+
 const RECIPES = [
   { n: 'Ham & avocado breakfast roll-up', em: '🌯', slot: 'breakfast', min: 15, kcal: 600, c: 42, f: 34, p: 32, fib: 9, sug: 4, diets: ['balanced', 'protein', 'lowcarb'],
     ing: ['1 large tortilla', '3 slices ham', '½ avocado', '1 egg, scrambled', 'handful of spinach'], steps: ['Scramble the egg.', 'Spread avocado on the tortilla.', 'Add ham, egg and spinach, then roll it up tight.'] },
