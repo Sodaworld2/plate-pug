@@ -360,7 +360,7 @@ function wire() {
   $$('[data-go]').forEach((b) => b.onclick = () => { sfx(); if (b.dataset.go === 'home') viewDay = today(); go(b.dataset.go); });
   $('.fab') && ($('.fab').onclick = () => { sfx(); openAdd(page === 'day' ? viewDay : today()); });
   $$('[data-act]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); act(b.dataset.act, b); });
-  $$('[data-meal]').forEach((b) => b.onclick = () => mealSheet(b.closest('[data-k]')?.dataset.k || today(), b.dataset.meal));
+  $$('[data-meal]').forEach((b) => b.onclick = () => mealPage(b.closest('[data-k]')?.dataset.k || today(), b.dataset.meal, false));
   $$('[data-recipe]').forEach((b) => b.onclick = () => recipeSheet(RECIPES.find((r) => r.n === b.dataset.recipe), page === 'day' ? viewDay : today()));
   $$('[data-glass]').forEach((b) => b.onclick = () => { const k = b.closest('[data-k]').dataset.k, d = day(k), i = +b.dataset.glass, full = Math.floor(d.water / 250);
     d.water = i < full ? i * 250 : (i + 1) * 250; sfx('water'); waterCheer(k); save(); render(); });
@@ -444,20 +444,7 @@ function act(a, el) {
 function mealsListSheet(k) {
   const d = peekDay(k);
   sheet(`<h3>Meals${k === today() ? ' today' : ''}</h3><div class="meal-list">${d.meals.map((m) => { const t = mealTotals(m); return `<button class="mi" data-m="${m.id}"><div class="th">${m.photo ? `<img src="${m.photo}" alt="">` : esc(m.em || '🍽️')}</div><div><b>${esc(m.name)}</b><small>${esc(m.slot)} • ${num(t.kcal)} kcal • score ${mealScore(m)}</small></div></button>`; }).join('') || '<p>No meals yet.</p>'}</div><button class="btn" data-add>Add food</button>`, (sh) => {
-    $$('[data-m]', sh).forEach((b) => b.onclick = () => mealSheet(k, b.dataset.m)); $('[data-add]', sh).onclick = () => openAdd(k); });
-}
-function mealSheet(k, id) {
-  const d = day(k), m = d.meals.find((x) => x.id === id); if (!m) return; const t = mealTotals(m), s = mealScore(m);
-  sheet(`${m.photo ? `<img src="${m.photo}" alt="" style="width:100%;height:180px;object-fit:cover;border-radius:20px">` : `<div style="font-size:64px;text-align:center">${esc(m.em || '🍽️')}</div>`}
-    <h3 style="margin-top:12px">${esc(m.name)}</h3><div style="display:flex;align-items:center;gap:10px"><div style="width:46px;height:46px;position:relative" class="score-ring">${ring(s / 100, scoreColor(s), 46, 5)}<b style="font-size:15px">${s}</b></div><span>${scoreWord(s)} meal</span></div>
-    <div class="sumrow"><div><b>${num(t.kcal)}</b>kcal</div><div><b>${r0(t.c)}g</b>carbs</div><div><b>${r0(t.f)}g</b>fat</div><div><b>${r0(t.p)}g</b>protein</div></div>
-    ${m.items ? `<div class="items">${m.items.map((it) => `<div class="it"><span class="em">${esc(it.em || '🍽️')}</span><span class="nm">${esc(it.name)}<small>${r0(it.grams)} g • ${num(itemNut(it).kcal)} kcal</small></span></div>`).join('')}</div>` : ''}
-    <div class="slots">${['breakfast', 'lunch', 'dinner', 'snack'].map((sl) => `<button data-sl="${sl}" class="${m.slot === sl ? 'on' : ''}">${sl}</button>`).join('')}</div>
-    <button class="btn light" data-again>Log it again</button><button class="btn" style="background:var(--red)" data-del>Delete meal</button>`, (sh) => {
-    $$('[data-sl]', sh).forEach((b) => b.onclick = () => { m.slot = b.dataset.sl; save(); mealSheet(k, id); render(); });
-    $('[data-again]', sh).onclick = () => { addMeal({ ...JSON.parse(JSON.stringify(m)), id: uid(), at: Date.now(), slot: slotNow() }, today()); };
-    $('[data-del]', sh).onclick = () => { d.meals = d.meals.filter((x) => x.id !== id); save(); closeSheet(); render(); toast('Meal deleted'); };
-  });
+    $$('[data-m]', sh).forEach((b) => b.onclick = () => mealPage(k, b.dataset.m, false)); $('[data-add]', sh).onclick = () => openAdd(k); });
 }
 function workoutSheet(k) {
   const sh = sheet(`<h3>Add a workout</h3><div class="grid2">${WORKOUTS.map(([n, , em], i) => `<button class="opt" data-w="${i}">${em} ${n}</button>`).join('')}</div><input class="field" type="number" inputmode="numeric" placeholder="minutes" value="30"><button class="btn" disabled>Add workout</button>`);
@@ -565,9 +552,7 @@ function addMeal(m, k = today()) {
   if (m.items) { for (const it of m.items) { S.recentFoods = [it, ...S.recentFoods.filter((x) => x.name !== it.name)].slice(0, 15); } }
   save(); closeSheet(); $$('.full').forEach((f) => f.remove()); stopCam();
   if (page !== 'day' || viewDay !== k) { page = k === today() ? 'home' : 'day'; viewDay = k; } render(); sfx('add');
-  const first = k === today() && day(k).meals.length === 1;
-  if (first) setTimeout(() => streakPage(true), 500); else toast(`${pugSays('meal')} ${scoreWord(mealScore(m))} meal · ${mealScore(m)}`);
-  if (k === today()) puzzleTick(); challengeToast();
+  afterMeal(m, k); challengeToast();   // meal.js: Food added! → preparing insights → meal page
 }
 function openAdd(k) { if ($('.pmenu-wrap')) closePlus(); else plusMenu(k); }   // BitePal's dark + menu (extras.js)   // 2026-12-29 (user: "make it simpler, like BitePal"): + opens the camera straight away
 function myMealsSheet(k) {
@@ -578,30 +563,6 @@ function myMealsSheet(k) {
 }
 // food item from FoodBrain (per 100 g) → our item
 const fromDB = (item, grams) => ({ name: item.name, em: item.em || '🍽️', cat: item.cat, kcal: item.kcal, c: item.c, f: item.f, p: item.p, fib: item.fib || 0, sug: item.sug || 0, salt: item.salt || 0, fv: item.fv, grams: r0(grams || item.serving?.[0]?.[1] || 100) });
-function resultSheet(items, k, opts = {}) {
-  const st = { items: items.map((i) => ({ ...i })), slot: slotNow(), name: opts.name || '' };
-  const autoName = () => st.items.map((i) => i.name.split(',')[0]).slice(0, 3).join(', ') || 'Meal';
-  const draw = (sh) => {
-    const m = { items: st.items }, t = mealTotals(m), s = mealScore(m);
-    sh.innerHTML = `<div class="grab"></div>${opts.photo ? `<img src="${opts.photo}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:20px;margin-bottom:8px">` : ''}
-      <h3>${esc(opts.title || 'Here’s what I found')}</h3>${opts.note ? `<p>${esc(opts.note)}</p>` : ''}
-      <div class="items">${st.items.map((it, i) => `<div class="it"><span class="em">${esc(it.em)}</span><span class="nm">${esc(it.name)}<small>${num(itemNut(it).kcal)} kcal</small></span><input type="number" inputmode="numeric" value="${r0(it.grams)}" data-g="${i}" aria-label="grams"> g<button class="rm" data-rm="${i}" aria-label="remove">✕</button></div>`).join('')}</div>
-      <button class="linkrow" data-more>＋ Add another food</button>
-      <div class="sumrow"><div><b>${num(t.kcal)}</b>kcal</div><div><b>${r0(t.c)}g</b>carbs</div><div><b>${r0(t.f)}g</b>fat</div><div><b>${r0(t.p)}g</b>protein</div></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><div style="width:46px;height:46px;position:relative" class="score-ring">${ring(s / 100, scoreColor(s), 46, 5)}<b style="font-size:15px">${st.items.length ? s : '–'}</b></div><span>${st.items.length ? `${scoreWord(s)} choice` : 'Add a food'}</span></div>
-      <input class="field" data-name placeholder="${esc(autoName())}" value="${esc(st.name)}" maxlength="40" aria-label="meal name">
-      <div class="slots">${['breakfast', 'lunch', 'dinner', 'snack'].map((sl) => `<button data-sl="${sl}" class="${st.slot === sl ? 'on' : ''}">${sl}</button>`).join('')}</div>
-      <button class="btn green" data-ok ${st.items.length ? '' : 'disabled'}>Add to ${k === today() ? 'today' : new Date(k + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}</button>`;
-    $$('[data-g]', sh).forEach((inp) => inp.onchange = () => { st.items[+inp.dataset.g].grams = Math.max(1, +inp.value || 1); draw(sh); });
-    $$('[data-rm]', sh).forEach((b) => b.onclick = () => { st.items.splice(+b.dataset.rm, 1); draw(sh); });
-    $$('[data-sl]', sh).forEach((b) => b.onclick = () => { st.slot = b.dataset.sl; draw(sh); });
-    $('[data-name]', sh).oninput = (e) => { st.name = e.target.value; };
-    $('[data-more]', sh).onclick = () => openSearch(k, (it) => { st.items.push(it); const s2 = sheet(''); draw(s2); });
-    $('[data-ok]', sh).onclick = () => addMeal({ name: st.name.trim() || autoName(), em: st.items[0].em, items: st.items, slot: st.slot, photo: opts.photo }, k);
-  };
-  const sh = sheet(''); draw(sh);
-}
-
 // the dock at the bottom of the camera, describe and search screens (same 3 buttons everywhere, like BitePal)
 function dock(f, k, here) {
   const d = document.createElement('div'); d.className = 'dock';
@@ -632,7 +593,7 @@ function openDescribe(k, preset = '') {
     for (const r of res.filter((x) => x.unknown)) { const hit = (await offSearch(r.text, 1))[0]; if (hit) items.push(hit); else miss.push(r.text); }   // not in the USDA list: try packaged foods online
     b.disabled = false; b.textContent = 'Add';
     if (!items.length) { toast('I couldn’t find those foods. Try simpler words like "2 eggs and toast".'); return; }
-    f.remove(); resultSheet(items, k, { title: 'Your meal', note: miss.length ? `Couldn’t find: ${miss.join(', ')}. Add it with “Add another food”.` : 'Check the amounts, then add it.' });
+    f.remove(); items.forEach((it) => it.ai = true); await analyzing(); resultSheet(items, k, { note: miss.length ? `Couldn’t find: ${miss.join(', ')}. Tap + to add it.` : '' });
   };
 }
 // Open Food Facts search (packaged + branded foods, free, no key). Values per 100 g.
@@ -716,7 +677,7 @@ async function lookupBarcode(code, k, close) {
     close?.();
     const it = { name: [p.product_name || 'Product', p.brands?.split(',')[0]].filter(Boolean).join(', '), em: '🛒', kcal: +n['energy-kcal_100g'] || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, p: +n.proteins_100g || 0,
       fib: +n.fiber_100g || 0, sug: +n.sugars_100g || 0, salt: +n.salt_100g || 0, grams: r0(+p.serving_quantity || 100), fv: (p.categories_tags || []).some((c) => /fruit|vegetable/.test(c)) };
-    resultSheet([it], k, { title: it.name.split(',')[0], note: `Barcode ${code} · from Open Food Facts. Set how many grams you had.` });
+    resultSheet([it], k, { name: it.name.split(',')[0], note: `Barcode ${code} · from Open Food Facts. Set how many grams you had.` });
   } catch (e) { sfx('no'); toast('Product not found. Try searching for it instead.'); }
 }
 async function readMeal(canvas, k, f) {
