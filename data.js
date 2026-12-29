@@ -52,6 +52,8 @@ const RECIPES = [
   { n: 'Cheese & cucumber bites', em: '🧀', slot: 'snack', min: 3, kcal: 160, c: 3, f: 12, p: 10, fib: 1, sug: 2, diets: ['lowcarb', 'keto', 'veggie', 'protein'], ing: ['40 g cheddar', '½ cucumber'], steps: ['Slice and stack.'] },
   { n: 'Protein shake', em: '🥤', slot: 'snack', min: 2, kcal: 220, c: 14, f: 4, p: 30, fib: 1, sug: 10, diets: ['protein', 'balanced', 'lowcarb'], ing: ['1 scoop protein powder', '250 ml milk'], steps: ['Shake together.'] },
 ];
+// food photos for the meal plan (Gemini, img/food/<pic>.webp), in RECIPES order
+RECIPES.forEach((r, i) => { r.pic = 'img/food/' + ['ham-avocado-roll', 'yogurt-berry', 'veggie-omelette', 'pb-banana-oats', 'chicken-quinoa', 'tuna-rice', 'lentil-soup', 'turkey-lettuce', 'salmon-sweet-potato', 'steak-veg', 'chickpea-curry', 'pesto-pasta', 'cauli-pizza', 'pineapple', 'nuts-fruit', 'apple-pb', 'cheese-cucumber', 'protein-shake'][i] + '.webp'; });
 // workouts: MET values (calories = MET × kg × hours)
 const WORKOUTS = [['Walking', 3.5, '🚶'], ['Running', 9.8, '🏃'], ['Cycling', 7.5, '🚴'], ['Swimming', 8, '🏊'], ['Gym / weights', 5, '🏋️'],
   ['Football', 7, '⚽'], ['Basketball', 6.5, '🏀'], ['Dancing', 5.5, '💃'], ['Yoga', 2.5, '🧘'], ['Tennis', 7.3, '🎾'], ['Skipping rope', 11, '🪢'], ['Hiking', 6, '🥾']];

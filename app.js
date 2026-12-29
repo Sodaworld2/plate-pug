@@ -227,7 +227,7 @@ const CARD = {
       <div class="foot">${reached ? `<span class="ok">✓ Goal reached: ${num(t.burned)} kcal</span>` : `<span>${num(t.burned)} of ${num(g.burn)} kcal</span>`}${dots('burn-more')}</div></div>`;
   },
   plan(k) {
-    return `<div class="card"><div class="lbl">Meal plan</div><div class="meal-list">${planFor(k).map((r) => `<button class="mi" data-recipe="${esc(r.n)}"><div class="th">${r.em}</div><div><b>${esc(r.n)}</b><small>${r.kcal} kcal • ${r.min} min</small></div></button>`).join('')}</div>
+    return `<div class="card"><div class="lbl">Meal plan</div><div class="meal-list">${planFor(k).map((r) => `<button class="mi" data-recipe="${esc(r.n)}"><div class="th"><img src="${r.pic}" alt=""></div><div><b>${esc(r.n)}</b><small>${r.kcal} kcal • ${r.min} min</small></div></button>`).join('')}</div>
       <button class="linkrow" data-act="plan">View your personalized meal plan ›</button></div>`;
   },
   water(k) {
@@ -333,16 +333,22 @@ function statsHTML() {
 function settingsHTML() {
   const g = G(), u = S.user, row = (ic, l, v, act, cls = '') => `<button class="row ${cls}" data-act="${act}"><span class="ri">${ic}</span>${esc(l)}<span class="rv">${esc(v)}</span></button>`;
   const tog = (ic, l, on, act) => `<button class="row" data-act="${act}"><span class="ri">${ic}</span>${esc(l)}<span class="toggle${on ? ' on' : ''}"></span></button>`;
+  const sec = (title, inner) => `<div class="set"><h4>${title}</h4>${inner}</div>`;
   return `<div class="top"><button class="back" data-go="home" aria-label="back">‹</button><h2 style="font-size:18px;flex:1;text-align:center;margin-right:26px">Settings</h2></div>
   <div class="promo"><div style="width:84px;flex:none">${pugSVG('happy', S.hat)}</div><div><b>Dress up ${esc(S.pugName)}</b><p style="margin:4px 0 8px;color:#5c4a00;font-size:13px">Spend coins from challenges on hats and more</p><button class="btn" style="margin:0;padding:9px 16px;width:auto;display:inline-block" data-act="shop">Open shop</button></div></div>
-  <div class="set"><h4>Goals</h4>${row('🔥', 'Calories', `${num(g.kcal)} kcal`, 'g-kcal')}${row('🥑', 'Macros', `${g.carbs}/${g.fat}/${g.protein} g`, 'g-macros')}${row('🌙', 'Fasting', `${S.fast.goal}:${24 - S.fast.goal}`, 'g-fast')}
-    ${row('💧', 'Water', `${mlFmt(g.water)} ${mlUnit()}`, 'g-water')}${row('⚖️', 'Weight goal', `${wFmt(u.goalWeight)} ${wUnit()}`, 'g-weight')}${row('👟', 'Steps', num(g.steps), 'g-steps')}${row('💜', 'Burned calories', `${num(g.burn)} kcal`, 'g-burn')}${row('🌾', 'Fiber', `${g.fiber} g`, 'g-fiber')}${row('🍬', 'Added sugar under', `${g.sugar ?? 50} g`, 'g-sugar')}${row('🧈', 'Saturated fat under', `${g.satFat ?? 20} g`, 'g-satfat')}${row('🧂', 'Sodium under', `${num(g.sodium ?? 2300)} mg`, 'g-sodium')}
-    ${tog('➕', 'Add burned calories to my goal', S.settings.addBurn, 't-addburn')}${row('🔄', 'Recalculate plan', '', 'recalc', 'nochev')}${row('📖', 'How my plan is worked out', '', 'howplan')}</div>
-  <div class="set"><h4>About you</h4>${row('🧑', 'Your name', u.name || 'add', 'u-name')}${row('🎂', 'Age', u.age, 'u-age')}${row('⚧', 'Sex', u.sex === 'male' ? 'Male' : 'Female', 'u-sex')}${row('📏', 'Height', imp() ? `${Math.floor(u.height / 30.48)}'${r0(u.height % 30.48 / 2.54)}"` : `${u.height} cm`, 'u-height')}
-    ${row('⚡', 'Activity level', ACTIVITY[u.activity][0], 'u-act')}${row('🥗', 'Diet', DIETS[u.diet][0], 'u-diet')}</div>
-  <div class="set"><h4>App</h4>${tog('🎵', 'Sound effects', S.settings.sound, 't-sound')}${row('🧩', 'Home layout', '', 'order')}${row('📐', 'Measurement system', imp() ? 'Imperial' : 'Metric', 'units')}${row('🐶', "Pug's name", S.pugName, 'pugname')}</div>
-  <div class="set"><h4>Your data</h4>${row('📤', 'Export my data', '', 'export')}${row('📥', 'Import data', '', 'import')}<input type="file" accept="application/json" id="importfile" class="hide"></div>
-  <div class="set"><h4>Other</h4>${row('🔒', 'Privacy', 'all on this phone', 'privacy')}${row('ℹ️', 'Food data', 'USDA + Open Food Facts', 'sources')}${row('📱', 'App version', '1.0.0', 'noop', 'nochev')}${row('🗑️', 'Delete all my data', '', 'wipe', 'danger nochev')}</div>`;
+  ${sec('Goals', `${row('🔥', 'Calories', `${num(g.kcal)} kcal`, 'g-kcal')}${row('🥑', 'Macros', `${g.carbs}/${g.fat}/${g.protein} g`, 'g-macros')}${row('🌙', 'Fasting', `${S.fast.goal}:${24 - S.fast.goal}`, 'g-fast')}
+    ${row('💧', 'Water', `${mlFmt(g.water)} ${mlUnit()}`, 'g-water')}${row('⚖️', 'Weight', `${wFmt(u.goalWeight)} ${wUnit()}`, 'g-weight')}${row('👟', 'Steps', num(g.steps), 'g-steps')}${row('💜', 'Burned calories', `${num(g.burn)} kcal`, 'g-burn')}
+    ${tog('➕', 'Add burned calories to my daily calories', S.settings.addBurn, 't-addburn')}${row('🌾', 'Fiber', `${g.fiber} g`, 'g-fiber')}${row('🍬', 'Added sugar under', `${g.sugar ?? 50} g`, 'g-sugar')}${row('🧈', 'Saturated fat under', `${g.satFat ?? 20} g`, 'g-satfat')}${row('🧂', 'Sodium under', `${num(g.sodium ?? 2300)} mg`, 'g-sodium')}
+    ${row('🔄', 'Recalculate plan', '', 'recalc', 'nochev')}`)}
+  <button class="banner" data-act="homescreen"><div><b>Track your progress on the Home Screen</b><span class="pill">Add to Home Screen →</span></div><div class="mini">${pugSVG('happy')}</div></button>
+  ${sec('Activity', `${row('⚡', 'Activity level', ACTIVITY[u.activity][0], 'u-act')}`)}
+  ${sec('Eating preferences', `${row('🥗', 'Diet', DIETS[u.diet][0], 'u-diet')}`)}
+  ${sec('Application', `${tog('🎵', 'Sound effects', S.settings.sound, 't-sound')}${row('🧩', 'Home layout', '', 'order')}${row('📐', 'Measurement system', imp() ? 'Imperial' : 'Metric', 'units')}${row('🐶', "Pug's name", S.pugName, 'pugname')}`)}
+  <button class="redo" data-act="redo"><img src="img/pug-clipboard.webp" alt=""><div><b>Start over with ${esc(S.pugName)}</b><span>Answer the setup questions again and get a fresh plan. Your meals and coins stay.</span><span class="pill dark">Redo setup →</span></div></button>
+  ${sec('Support', `${row('❤️', 'Feedback & Help', '', 'help')}${row('📖', 'How my plan is worked out', '', 'howplan')}`)}
+  ${sec('Account', `${row('🧑', 'Your name', u.name || 'add', 'u-name')}${row('🎂', 'Age', u.age, 'u-age')}${row('⚧', 'Sex', u.sex === 'male' ? 'Male' : 'Female', 'u-sex')}${row('📏', 'Height', imp() ? `${Math.floor(u.height / 30.48)}'${r0(u.height % 30.48 / 2.54)}"` : `${u.height} cm`, 'u-height')}`)}
+  ${sec('Other', `${row('🔒', 'Privacy Notice', '', 'privacy')}${row('ℹ️', 'Nutrition advice sources', '', 'sources')}${row('📤', 'Export my data', '', 'export')}${row('📥', 'Import data', '', 'import')}${row('📱', 'App version', '1.0.0', 'noop', 'nochev')}${row('🗑️', 'Delete my data', '', 'wipe', 'danger nochev')}`)}
+  <input type="file" accept="application/json" id="importfile" class="hide">`;
 }
 
 // ---------- wiring ----------
@@ -419,6 +425,10 @@ function act(a, el) {
     case 'import': $('#importfile').click(); break;
     case 'privacy': sheet('<h3>Privacy</h3><p>Everything you log stays on this phone. Photos are read by a small AI that runs on the phone itself, so nothing is uploaded. Barcode lookups ask Open Food Facts for that one product number.</p>'); break;
     case 'sources': sheet(`<h3>Food data</h3><p>Foods and nutrients: USDA FoodData Central (public domain). Packaged foods: Open Food Facts (open database).</p>${sourcesHTML()}`); break;
+    case 'redo': sheet(`<img src="img/pug-clipboard.webp" alt="" style="display:block;height:170px;margin:0 auto 6px"><h3 style="text-align:center">Redo your setup?</h3><p style="text-align:center">${esc(S.pugName)} asks the questions again and makes you a fresh plan. Meals, coins, streak and outfits all stay.</p><button class="btn" data-go3>Let's do it</button><button class="btn light" data-no>Not now</button>`, (sh) => {
+      $('[data-no]', sh).onclick = closeSheet; $('[data-go3]', sh).onclick = () => { closeSheet(); onboarding(true); }; }); break;
+    case 'homescreen': sheet(`<h3>Add Plate Pug to your Home Screen</h3><p><b>iPhone (Safari):</b> tap the Share button, then <b>Add to Home Screen</b>.</p><p><b>Android (Chrome):</b> tap ⋮, then <b>Add to Home screen</b>.</p><p>It opens full screen like an app, with ${esc(S.pugName)} as the icon. Using the TestFlight app? It's already on your Home Screen.</p>`); break;
+    case 'help': sheet(`<h3>Feedback & Help</h3><p><b>How do I log food?</b> Tap the black + and take a photo, or tap the keyboard to type what you ate.</p><p><b>The photo guess is wrong.</b> Remove it with ✕ and use “Add another food”, or type it instead.</p><p><b>Why are my calories this number?</b> Settings → How my plan is worked out.</p><p><b>Can't find a food?</b> Search also looks online for packaged foods, and you can type a barcode number.</p>`); break;
     case 'wipe': confirmSheet('Delete all your data?', 'Every meal, weight, coin and setting is removed from this phone. This cannot be undone.', 'Delete everything', () => { localStorage.removeItem(KEY); location.reload(); }, true); break;
   }
 }
@@ -459,7 +469,7 @@ function workoutsSheet(k) {
 function planSheet(k) {
   const ok = RECIPES.filter((r) => r.diets.includes(S.user.diet)), today5 = planFor(k), sum = today5.reduce((a, r) => a + r.kcal, 0);
   sheet(`<h3>Your meal plan</h3><p>${DIETS[S.user.diet][0]} • today's plan is ${num(sum)} of your ${num(G().kcal)} kcal</p>
-    ${['breakfast', 'lunch', 'dinner', 'snack'].map((sl) => `<div class="sec" style="margin-top:14px;text-transform:capitalize">${sl}</div><div class="meal-list">${ok.filter((r) => r.slot === sl).map((r) => `<button class="mi" data-r="${esc(r.n)}"><div class="th">${r.em}</div><div><b>${esc(r.n)}</b><small>${r.kcal} kcal • ${r.min} min • ${r.p} g protein</small></div>${today5.includes(r) ? '<span style="margin-left:auto;color:var(--green);font-weight:700">today</span>' : ''}</button>`).join('')}</div>`).join('')}
+    ${['breakfast', 'lunch', 'dinner', 'snack'].map((sl) => `<div class="sec" style="margin-top:14px;text-transform:capitalize">${sl}</div><div class="meal-list">${ok.filter((r) => r.slot === sl).map((r) => `<button class="mi" data-r="${esc(r.n)}"><div class="th"><img src="${r.pic}" alt=""></div><div><b>${esc(r.n)}</b><small>${r.kcal} kcal • ${r.min} min • ${r.p} g protein</small></div>${today5.includes(r) ? '<span style="margin-left:auto;color:var(--green);font-weight:700">today</span>' : ''}</button>`).join('')}</div>`).join('')}
     <button class="btn light" data-shuffle>🔀 New plan for today</button>`, (sh) => {
     $$('[data-r]', sh).forEach((b) => b.onclick = () => recipeSheet(RECIPES.find((r) => r.n === b.dataset.r), k));
     $('[data-shuffle]', sh).onclick = () => { S.planShuffle = (S.planShuffle || 0) + 1; save(); render(); planSheet(k); };
@@ -467,12 +477,12 @@ function planSheet(k) {
 }
 function recipeSheet(r, k) {
   if (!r) return; const s = mealScore(r);
-  sheet(`<div style="font-size:64px;text-align:center">${r.em}</div><h3>${esc(r.n)}</h3><p>${r.min} min • ${r.slot} • score ${s}</p>
+  sheet(`<img src="${r.pic}" alt="" style="display:block;width:180px;height:180px;margin:0 auto"><h3>${esc(r.n)}</h3><p>${r.min} min • ${r.slot} • score ${s}</p>
     <div class="sumrow"><div><b>${r.kcal}</b>kcal</div><div><b>${r.c}g</b>carbs</div><div><b>${r.f}g</b>fat</div><div><b>${r.p}g</b>protein</div></div>
     <div class="sec" style="margin-top:12px">Ingredients</div><ul style="margin:4px 0;padding-left:20px">${r.ing.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
     <div class="sec" style="margin-top:12px">Steps</div><ol style="margin:4px 0;padding-left:20px">${r.steps.map((i) => `<li style="margin-bottom:4px">${esc(i)}</li>`).join('')}</ol>
     <button class="btn green" data-log>I ate this · log it</button>`, (sh) => {
-    $('[data-log]', sh).onclick = () => addMeal({ id: uid(), at: Date.now(), name: r.n, em: r.em, slot: r.slot, kcal: r.kcal, c: r.c, f: r.f, p: r.p, fib: r.fib, sug: r.sug }, k);
+    $('[data-log]', sh).onclick = () => addMeal({ id: uid(), at: Date.now(), name: r.n, em: r.em, photo: r.pic, slot: r.slot, kcal: r.kcal, c: r.c, f: r.f, p: r.p, fib: r.fib, sug: r.sug }, k);
   });
 }
 function awardsSheet() {
@@ -732,7 +742,7 @@ function slider(key, val, min, max, step, show) {
   return `<div class="dial"><button class="dial-b" data-d="-${step}" aria-label="less">−</button><div class="dial-v" data-show>${show(val)}</div><button class="dial-b" data-d="${step}" aria-label="more">+</button></div>
     <input class="range" type="range" data-r="${key}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${key}">`;
 }
-function onboarding() {
+function onboarding(redo = false) {
   const u = S.user; let step = 0; const ob = document.createElement('div'); ob.className = 'ob'; app.appendChild(ob);
   const typical = () => { const t = TYPICAL[u.sex === 'male' ? 'male' : 'female'][clamp(u.age, 8, 19)]; return t; };
   const ftin = (cm) => { const i = Math.round(cm / 2.54); return `${Math.floor(i / 12)}′ ${i % 12}″`; };
@@ -754,7 +764,7 @@ function onboarding() {
   ];
   const read = () => $$('[data-f]', ob).forEach((i) => { const v = i.value.trim(); if (i.dataset.f === 'pug' && v) S.pugName = v; if (i.dataset.f === 'name') u.name = v; });
   const draw = () => {
-    ob.innerHTML = `<div class="stepdots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>${step ? '<button class="back" data-b style="align-self:flex-start">‹</button>' : ''}${steps[step]()}<div class="spacer"></div><button class="btn" data-n>${step === steps.length - 1 ? "Let's go!" : 'Continue'}</button>`;
+    ob.innerHTML = `<div class="stepdots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>${step ? '<button class="back" data-b style="align-self:flex-start">‹</button>' : redo ? '<button class="back" data-x style="align-self:flex-start">✕</button>' : ''}${steps[step]()}<div class="spacer"></div><button class="btn" data-n>${step === steps.length - 1 ? "Let's go!" : 'Continue'}</button>`;
     $$('[data-sex]', ob).forEach((b) => b.onclick = () => { u.sex = b.dataset.sex; draw(); });
     $$('[data-u]', ob).forEach((b) => b.onclick = () => { S.settings.units = b.dataset.u; draw(); });
     $$('[data-act2]', ob).forEach((b) => b.onclick = () => { u.activity = b.dataset.act2; draw(); });
@@ -769,9 +779,13 @@ function onboarding() {
     const src = $('[data-src]', ob); if (src) src.onclick = () => sheet(`<h3>How we worked this out</h3>${sourcesHTML()}`);
     const cnt = $('[data-count]', ob); if (cnt) { const end = +cnt.dataset.count, t0 = performance.now(); const tick = (t) => { const p = Math.min(1, (t - t0) / 900); cnt.firstChild.textContent = num(end * (1 - Math.pow(1 - p, 3))) + ' '; if (p < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
     const bk = $('[data-b]', ob); if (bk) bk.onclick = () => { read(); step--; draw(); };
+    const xx = $('[data-x]', ob); if (xx) xx.onclick = () => { ob.remove(); render(); };
     $('[data-n]', ob).onclick = () => { read(); sfx(); if (step < steps.length - 1) { step++; draw(); return; }
       if (isKid() && (u.diet === 'keto' || u.diet === 'lowcarb')) u.diet = 'balanced';
-      S.goals = calcGoals(); S.onboarded = true; S.start = today(); S.weights = [[today(), u.weight]]; S.coins = 50; save(); ob.remove(); render(); confetti(); toast(`Welcome! ${S.pugName} gave you 50 coins`); };
+      const keep = redo ? { steps: G().steps, burn: G().burn } : {};
+      S.goals = { ...calcGoals(), ...keep }; S.weights = S.weights.filter(([k]) => k !== today()).concat([[today(), u.weight]]).sort();
+      if (!redo) { S.onboarded = true; S.start = today(); S.coins = 50; }
+      save(); ob.remove(); render(); confetti(); toast(redo ? 'Fresh plan ready!' : `Welcome! ${S.pugName} gave you 50 coins`); };
   };
   draw();
 }
