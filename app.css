@@ -361,7 +361,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .wheel { position: relative; height: 270px; margin: 10px 0; display: flex; justify-content: center; align-items: center; }
 .wheel-list { height: 100%; padding: 108px 0; box-sizing: border-box; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; text-align: center; min-width: 140px; -webkit-mask: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
 .wheel-list::-webkit-scrollbar { display: none; }
-.wv { height: 54px; line-height: 54px; font: 700 28px system-ui; color: #D1D1D6; scroll-snap-align: center; cursor: pointer; transition: font-size .15s, color .15s; }
+.wv { height: 54px; font: 700 28px system-ui; line-height: 54px; color: #D1D1D6; scroll-snap-align: center; cursor: pointer; transition: font-size .15s, color .15s; }
 .wv.near { color: #A1A1A6; font-size: 32px; } .wv.sel { color: var(--ink); font: 900 50px/54px system-ui; }
 .wheel-unit { font: 800 26px system-ui; margin-left: 10px; }
 .ob-units { display: flex; justify-content: center; gap: 6px; } .ob-units button { padding: 8px 18px; border-radius: 14px; background: #F2F2F5; font-weight: 700; } .ob-units button.on { background: var(--ink); color: #fff; }
@@ -399,7 +399,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .st-foods .sf0 { width: 100px; left: 0; top: 0; } .st-foods .sf1 { width: 130px; left: 90px; top: 40px; animation-delay: .1s; } .st-foods .sf2 { width: 90px; right: 0; top: 10px; animation-delay: .2s; } .st-foods .sf3 { width: 70px; left: 20px; top: 110px; animation-delay: .3s; } .st-foods .sf4 { width: 80px; right: 20px; top: 110px; animation-delay: .4s; }
 .st-glasses { display: grid; grid-template-columns: repeat(4, 50px); gap: 12px; margin-top: 18px; } .st-glasses svg { width: 46px; height: 56px; }
 .st-steps { display: flex; align-items: flex-end; gap: 10px; height: 100px; margin-top: 20px; } .st-steps i { width: 18px; border-radius: 6px; background: #8B5CF6; animation: grow .6s both; }
-@keyframes grow { from { height: 0 !important; } }
+@keyframes grow { from { height: 0; } }   /* 2026-12-31 (Stylelint): !important inside keyframes made browsers skip it, so the bars never grew */
 .st-fast { position: relative; height: 12px; border-radius: 6px; background: #E5E5EA; margin: 30px 0; } .st-fast i { position: absolute; top: -12px; font-size: 26px; font-style: normal; }
 .st-chart { position: relative; } .st-chart svg { width: 100%; } .st-chart b { background: #F2F2F5; padding: 4px 8px; border-radius: 8px; } .st-chart em { position: absolute; right: 40px; top: 60px; background: #34C759; color: #fff; font-style: normal; font-weight: 700; padding: 4px 8px; border-radius: 8px; } .st-chart small { color: var(--mute); }
 .st-pug { margin-top: auto; }
