@@ -66,7 +66,8 @@ function eer(u = S.user) {
 function calcGoals(u = S.user) {
   const kid = isKid(u), male = u.sex === 'male', need = eer(u);
   let kcal = need, change = 0;
-  if (!kid) { if (u.goalWeight < u.weight - .5) change = -500; else if (u.goalWeight > u.weight + .5) change = 300; }   // ~0.5 kg a week down / slow gain
+  const bmi = u.weight / ((u.height / 100) ** 2);
+  if (!kid) { if (u.goalWeight < u.weight - .5) change = -500; else if (u.goalWeight > u.weight + .5 && bmi < 30) change = 300; }   // ~0.5 kg a week down / slow gain (2027-01-01: no extra calories to gain when BMI is already 30+)
   kcal = Math.max(kid ? 0 : male ? 1500 : 1200, need + change);
   kcal = Math.round(kcal / 10) * 10;
   let diet = u.diet; if (kid && (diet === 'keto' || diet === 'lowcarb')) diet = 'balanced';
@@ -692,7 +693,7 @@ async function readMeal(canvas, k, f) {
   try {
     await Promise.all([FoodAI.load(), FoodBrain.load()]);
     const seen = await FoodAI.read(canvas), top = seen.filter((s, i) => i === 0 || s.sure > .15).slice(0, 3);
-    const items = top.map((s) => { const hit = FoodBrain.search(s.name, 1)[0]; return hit ? fromDB(hit.item, hit.grams) : null; }).filter(Boolean);
+    const seenN = new Set(), items = top.map((s) => { const hit = FoodBrain.search(FoodAI.query ? FoodAI.query(s.name) : s.name, 1)[0]; if (!hit || seenN.has(hit.item.name)) return null; seenN.add(hit.item.name); return fromDB(hit.item, hit.grams); }).filter(Boolean);   // no doubles
     f.remove();
     if (!items.length) { sheet(`<h3>Hmm, no food spotted 🐶</h3><p>Try a closer photo in good light, or tell me what it is.</p><button class="btn" data-d>Describe it instead</button>`, (sh) => { $('[data-d]', sh).onclick = () => { closeSheet(); openDescribe(k); }; }); return; }
     resultSheet(items, k, { photo, title: 'Here’s what I see', note: 'Photo guesses can be off: fix names with ✕ and “Add another food”, and check the grams.' });
