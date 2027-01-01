@@ -1,3 +1,9 @@
+function loadSafe(key, def) {   // (2027-01-01, damaged-save test) a broken save can't stop the game: unreadable = fresh start, wrong types = defaults
+  let got = {}; try { got = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) {} if (typeof got !== 'object' || Array.isArray(got)) got = {};
+  for (const k of Object.keys(got)) { const d = def[k], g = got[k]; if (d === undefined || d === null) continue;
+    const bad = Array.isArray(d) ? !Array.isArray(g) : typeof g !== typeof d || (typeof d === 'number' && !Number.isFinite(g)) || (typeof d === 'object' && (g === null || Array.isArray(g)));
+    if (bad) delete got[k]; else if (typeof d === 'object' && !Array.isArray(d)) got[k] = Object.assign({}, d, g); }
+  return Object.assign(def, got); }
 // ===== Plate Pug (2026-12-29): a food tracker with a pug. Layout + features modelled on the user's BitePal recording
 // (home with pet + Today cards, challenges, statistics, settings, + button: scan / describe / search / barcode).
 // Everything runs on the phone and is saved in localStorage. Food data: food-db.json (USDA, via FoodBrain), photo
@@ -37,7 +43,7 @@ const DEF = () => ({ v: 1, onboarded: false, start: today(), user: { name: '', s
   goals: null, days: {}, weights: [], fast: { start: null, goal: 16, done: [] }, claimed: {}, awards: [], recentText: [], recentFoods: [],
   settings: { sound: true, units: 'metric', addBurn: false, order: ['eaten', 'burn', 'plan', 'water', 'score', 'fiber', 'weight', 'fast'], hidden: [] }, ui: { eatenLeft: false, burnLeft: true } });
 let S;
-try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = DEF(); }
+try { S = loadSafe(KEY, DEF()); } catch (e) { S = DEF(); }
 S.settings = Object.assign(DEF().settings, S.settings); S.ui = Object.assign(DEF().ui, S.ui);
 for (const k of DEF().settings.order) if (!S.settings.order.includes(k)) S.settings.order.push(k);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
